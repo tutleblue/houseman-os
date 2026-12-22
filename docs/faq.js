@@ -113,3 +113,6 @@ const FAQ = (() => {
   const cats = (list) => [...new Set(list.map((x) => x.c))];
   return { guest: G, staff: S, cats };
 })();
+
+/* const 전역은 window에 붙지 않는다 — knowledge.js가 window.FAQ로 확인하므로 명시적으로 노출한다. */
+window.FAQ = FAQ;

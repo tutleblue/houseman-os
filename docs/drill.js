@@ -119,18 +119,8 @@ const Drill = (() => {
     box.querySelectorAll('img').forEach((im) => im.onclick = () => viewer(urls.map((x) => x.u), +im.dataset.i));
   }
 
-  function viewer(urls, start) {
-    const v = document.createElement('div');
-    v.className = 'photoview';
-    v.innerHTML = `<button class="pvclose" aria-label="닫기">✕</button>
-      <div class="pvrail">${urls.map((u) => `<img src="${u}" alt="">`).join('')}</div>`;
-    document.body.appendChild(v);
-    setTimeout(() => { v.classList.add('on'); const r = v.querySelector('.pvrail'); r.scrollLeft = r.clientWidth * (start || 0); }, 10);
-    const kill = () => { if (window.Nav) Nav.dropLayer('photo'); v.classList.remove('on'); setTimeout(() => v.remove(), 220); };
-    if (window.Nav) Nav.pushLayer('photo', kill);
-    v.querySelector('.pvclose').onclick = kill;
-    v.addEventListener('click', (e) => { if (e.target === v) kill(); });
-  }
+  /* 뷰어 본체는 photo.js에 있다 — 여기서는 그걸 부르기만 한다 */
+  function viewer(urls, start) { Photo.view(urls, start); }
 
   /* 사진 고르기 → 긴 변 1600px로 줄여 JPEG로 → 비공개 저장소 업로드 */
   function addPhoto(root) {

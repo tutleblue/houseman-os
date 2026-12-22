@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1816" media="(prefers-color-scheme: dark)">
+<meta name="description" content="비발디파크 투숙객·방문객을 위한 시설·요금·운영시간 안내">
+<title>비발디파크 안내</title>
+<script src="i18n.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="preload" as="image" href="img/hero.jpg">
+<link rel="stylesheet" href="vendor/leaflet.min.css">
+<link rel="stylesheet" href="guest.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="비발디파크 안내">
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true"><defs>
+  <!-- 자체 제작 로고(안내 말풍선 + 산 능선) — 공식 로고·워드마크(VIVALDI PARK 글자, 삼각형 A)는 쓰지 않고 모양도 닮지 않게 했다.
+       앱 아이콘은 node tools/guest-icons/make-icons.cjs 로 이 심볼에서 굽는다. -->
+  <symbol id="logo" viewBox="0 0 32 32">
+    <path d="M6 5.4h20a3 3 0 0 1 3 3v11.4a3 3 0 0 1-3 3H13.2L7.6 27.4v-4.6H6a3 3 0 0 1-3-3V8.4a3 3 0 0 1 3-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M7.4 18.4 L13.3 10.4 L17.2 15 L19.6 12.4 L24.6 18.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5h2.7l1.4 4.1-1.9 1.3a11 11 0 0 0 6.3 6.3l1.3-1.9 4.1 1.4v2.7a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/></symbol>
+  <symbol id="c-go" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="13" rx="2"/><path d="M5 11h14M8 20l1-3M16 20l-1-3"/><circle cx="8.5" cy="14" r=".6"/><circle cx="15.5" cy="14" r=".6"/></symbol>
+  <symbol id="i-loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5M6.5 9.8V19h11V9.8M10 19v-5h4v5"/></symbol>
+  <!-- 목차 아이콘 — 단선 -->
+  <symbol id="c-stay" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="1.5"/><circle cx="15.5" cy="12.5" r="1"/></symbol>
+  <symbol id="c-rooms" viewBox="0 0 24 24"><path d="M3.5 18.5v-7h17v7M3.5 15.5h17M6.5 11.5V8.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3"/></symbol>
+  <symbol id="c-ocean" viewBox="0 0 24 24"><path d="M3 15c2 0 2-1.5 4.5-1.5S9.5 15 12 15s2-1.5 4.5-1.5S18.5 15 21 15M3 19c2 0 2-1.5 4.5-1.5S9.5 19 12 19s2-1.5 4.5-1.5S18.5 19 21 19"/><circle cx="16" cy="7" r="2.5"/></symbol>
+  <symbol id="c-snow" viewBox="0 0 24 24"><path d="M3 19 10 7l4 6.5 2.5-3.5L21 19z"/><path d="M8.3 10 10 12l1.8-2"/></symbol>
+  <symbol id="c-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="9.5" r="1.1"/><circle cx="14.5" cy="9.5" r="1.1"/><circle cx="12" cy="14.2" r="1.1"/></symbol>
+  <symbol id="c-relax" viewBox="0 0 24 24"><path d="M4 13.5h16v1.5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M9 10c0-1.5 1.2-1.5 1.2-3S9 5.5 9 4M13.5 10c0-1.5 1.2-1.5 1.2-3S13.5 5.5 13.5 4"/></symbol>
+  <symbol id="c-food" viewBox="0 0 24 24"><path d="M7 3.5v17M4.5 3.5v5a2.5 2.5 0 0 0 5 0v-5M16.5 20.5V3.5c-2 1-3 3.5-3 7h3"/></symbol>
+  <symbol id="c-pet" viewBox="0 0 24 24"><circle cx="7" cy="10" r="1.7"/><circle cx="10.3" cy="6.5" r="1.7"/><circle cx="13.7" cy="6.5" r="1.7"/><circle cx="17" cy="10" r="1.7"/><path d="M12 12c-2.8 0-5 3.3-5 5.3 0 1.6 1.5 2.2 2.7 2.2 1 0 1.6-.5 2.3-.5s1.3.5 2.3.5c1.2 0 2.7-.6 2.7-2.2 0-2-2.2-5.3-5-5.3z"/></symbol>
+  <symbol id="c-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M7.5 12h9"/></symbol>
+</defs></svg>
+
+<header class="bar" id="bar">
+  <div class="bar-l"><button class="bar-back" id="back" type="button" aria-label="처음으로" hidden><svg class="ic"><use href="#i-back"/></svg></button></div>
+  <a class="brand" href="./" id="brand">
+    <svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg>
+    <span class="brand-txt">비발디파크<i>안내</i></span>
+  </a>
+  <div class="bar-r"><button class="bar-call bar-lang" id="langBtn" type="button" hidden aria-label="언어 · Language"><svg class="ic"><use href="#i-globe"/></svg><span id="langCur">KO</span></button><button class="bar-call" id="callBtn" type="button" aria-label="문의"><svg class="ic"><use href="#i-phone"/></svg><span>문의</span></button></div>
+</header>
+
+<main id="home">
+  <section class="hero" id="hero">
+    <div class="hero-media" role="img" aria-label="안개 낀 강원도 산자락 (분위기 이미지)"></div>
+    <div class="hero-in">
+      <span class="pill">비발디파크 투숙객 안내</span>
+      <h1 class="hero-title" id="heroTitle">머무시는 객실에 맞춰<br>안내해 드려요</h1>
+      <p class="hero-date"><span class="en">TODAY</span><span id="today"></span></p>
+      <button class="hero-cta" id="heroStay" type="button"><svg class="ic sm" aria-hidden="true"><use href="#i-home"/></svg><span>내 객실 알려 주기</span></button>
+    </div>
+  </section>
+
+  <div class="view">
+    <form class="ask" id="askHome" autocomplete="off" role="search">
+      <svg class="ic ask-ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="qHome" type="search" enterkeyhint="search" maxlength="200" placeholder="궁금한 것을 물어보세요" aria-label="궁금한 내용">
+      <button class="ask-go" type="submit" aria-label="찾기"><svg class="ic"><use href="#i-arrow"/></svg></button>
+      <ul class="suggest" id="sugHome" role="listbox" hidden></ul>
+    </form>
+    <div class="quick" id="quick"></div>
+
+    <section class="facts" aria-label="기본 정보">
+      <div><span>입실</span><b id="factIn">15:00</b></div>
+      <div><span>퇴실</span><b id="factOut">11:00</b></div>
+      <a href="tel:15884888"><span>소노예약센터</span><b>1588-4888</b></a>
+    </section>
+
+    <aside class="notice" id="notice" hidden></aside>
+  </div>
+
+  <!-- 내 객실 — 묵는 동·호수·타입을 고르면 그 객실 기준 안내(guest.js stayPaint). 이 기기에만 저장 -->
+  <section class="zone z-stay" id="stayZone">
+    <div class="view sec">
+      <header class="sec-hd">
+        <div><h2 class="sec-en">My Stay</h2><p class="sec-ko">내 객실 맞춤 안내</p></div>
+      </header>
+      <div id="stayBox"></div>
+    </div>
+  </section>
+
+  <!-- 구획마다 배경색을 바꾼다 (소노 공식홈 구성: 모래 · 세이지 · 커피 · 토프) -->
+  <section class="zone z-sand" id="guideZone">
+    <div class="view sec">
+      <header class="sec-hd">
+        <div><h2 class="sec-en">Guide</h2><p class="sec-ko">분야별로 모아 둔 안내</p></div>
+      </header>
+      <ul class="cat-grid" id="toc"></ul>
+    </div>
+  </section>
+
+  <section class="zone z-conch">
+    <div class="view sec">
+      <header class="sec-hd">
+        <div><h2 class="sec-en">Map &amp; Lost</h2><p class="sec-ko">어디에 무엇이 있는지, 두고 온 물건은 어디 있는지</p></div>
+      </header>
+      <div class="duo">
+        <button class="pcard" id="mapOpen" type="button">
+          <span class="pcard-img"><img src="img/trail.jpg" alt="" loading="lazy" decoding="async"></span>
+          <span class="pcard-meta"><span class="en">Map</span><span>지도</span></span>
+          <b class="pcard-t">지도 열기</b>
+          <span class="pcard-d">시설 위치와 내 위치를 실제 지도에서</span>
+        </button>
+        <button class="pcard" id="lostOpen" type="button">
+          <span class="pcard-img"><img src="img/lost.jpg" alt="" loading="lazy" decoding="async"></span>
+          <span class="pcard-meta"><span class="en">Lost &amp; Found</span><span>분실물</span></span>
+          <b class="pcard-t">분실물 찾기</b>
+          <span class="pcard-d" id="lostCta">공식 분실물 센터 목록을 자동으로 받아와요</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="zone z-coffee">
+    <div class="view sec">
+      <header class="sec-hd">
+        <div><h2 class="sec-en">Frequently Asked</h2><p class="sec-ko">손님들이 가장 많이 찾는 안내</p></div>
+      </header>
+      <ul class="rail" id="faq"></ul>
+    </div>
+  </section>
+
+  <section class="zone z-explore">
+    <div class="explore-img"><img src="img/explore.jpg" alt="" loading="lazy" decoding="async"></div>
+    <div class="view sec explore-in">
+      <p class="explore-k">Explore Vivaldi Park</p>
+      <h2 class="explore-t">사계절 내내, 머무는 곳 가까이</h2>
+      <p class="explore-d">여름엔 오션월드, 겨울엔 스키월드, 봄·가을엔 골프와 숲길. 머무는 동안 필요한 안내를 한곳에 모았어요.</p>
+      <div class="explore-b">
+        <button class="obtn" type="button" data-go="guide">안내 목차</button>
+        <button class="obtn" type="button" data-go="map">지도 열기</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="view foot">
+    <p class="foot-brand">비발디파크 투숙객 안내</p>
+    <p>소노 공식 홈페이지 기준(<span id="at"></span>) · 공식 서비스가 아닌 참고용 안내 · 사진은 연출 이미지</p>
+    <p>답변은 자동 안내(Google Gemini)라 틀릴 수 있어요. 질문은 저장하지 않으니 개인정보는 적지 마세요. 내 위치는 휴대폰 밖으로 보내지 않아요. 내 객실 정보는 이 휴대폰에만 저장하고, 자동 안내에는 동·층·객실 타입만 보내요(호수는 보내지 않아요). 지도 © OpenStreetMap</p>
+  </footer>
+</main>
+
+<button class="to-top" id="toTop" type="button" aria-label="맨 위로"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg>TOP</button>
+
+<main id="thread" class="view" hidden aria-live="polite"></main>
+
+<main id="lostv" class="view" hidden>
+  <header class="map-hd">
+    <p class="kicker">분실물</p>
+    <h1 class="ans-t">맡겨진 물건 찾기</h1>
+  </header>
+  <form class="ask lost-q" id="lostForm" autocomplete="off" role="search">
+    <svg class="ic ask-ic" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="lostQ" type="search" enterkeyhint="search" maxlength="40" placeholder="예: 지갑, 아이 모자, 오션월드" aria-label="찾는 물건">
+  </form>
+  <div class="lost-filters">
+    <div class="chips lost-row" id="lostType" role="group" aria-label="물건 종류로 거르기"></div>
+    <div class="chips lost-row" id="lostPlace" role="group" aria-label="주운 곳으로 거르기"></div>
+  </div>
+  <button class="lost-pick-on" id="lostPickOn" type="button" hidden></button>
+  <p class="lost-stat" id="lostStat" role="status"></p>
+  <ol class="lost-list" id="lostList"></ol>
+  <button class="xlink lost-more" id="lostMore" type="button" hidden>더 보기</button>
+  <section class="lost-how">
+    <h2 class="also-h">찾으러 갈 곳</h2>
+    <div class="links" id="lostPick"></div>
+  </section>
+  <section class="lost-how">
+    <h2 class="also-h">목록에 없으면</h2>
+    <div class="links">
+      <a class="lrow" href="https://www.sonohotelsresorts.com/footer/customerCenter/lostCenter" target="_blank" rel="noopener noreferrer"><span class="lrow-t">공식 분실물 센터 전체 목록</span><span class="lrow-a">소노호텔앤리조트 · 고객지원</span><svg class="ic sm lrow-c"><use href="#i-out"/></svg></a>
+      <a class="lrow" href="https://www.sonohotelsresorts.com/footer/customerCenter/lostCenter/input" target="_blank" rel="noopener noreferrer"><span class="lrow-t">분실물 문의 남기기</span><span class="lrow-a">소노호텔앤리조트 · 고객지원</span><svg class="ic sm lrow-c"><use href="#i-out"/></svg></a>
+      <a class="lrow" href="tel:15884888"><span class="lrow-t">소노예약센터 1588-4888</span><span class="lrow-a">09:00 ~ 18:00 연중무휴</span><svg class="ic sm lrow-c"><use href="#i-chev"/></svg></a>
+    </div>
+  </section>
+  <p class="src" id="lostSrc"></p>
+</main>
+
+<main id="mapv" class="view" hidden>
+  <header class="map-hd">
+    <p class="kicker">지도</p>
+    <h1 class="ans-t">어디에 무엇이 있나요</h1>
+    <p class="map-note" id="mapNote" hidden></p>
+  </header>
+  <div class="seg" role="group" aria-label="지도 종류">
+    <button type="button" id="modeReal" class="on" aria-pressed="true">실제 지도</button>
+    <button type="button" id="modeSch" aria-pressed="false">약도</button>
+    <button type="button" id="modeB1" aria-pressed="false">지하 1층</button>
+  </div>
+  <div class="chips map-filter" id="mapFilter" role="group" aria-label="종류로 거르기"></div>
+  <div class="map-box" id="realBox">
+    <div id="lmap" role="application" aria-label="비발디파크 실제 지도"></div>
+    <button class="map-loc" id="myLoc" type="button" aria-pressed="false"><svg class="ic sm"><use href="#i-loc"/></svg><span>내 위치</span></button>
+    <p class="map-msg" id="locMsg" role="status" hidden></p>
+  </div>
+  <div class="map-box" id="schBox" hidden>
+    <svg id="mapSvg" role="img" aria-label="비발디파크 약도"></svg>
+    <button class="map-reset" id="mapReset" type="button" hidden>전체 보기</button>
+  </div>
+  <div class="map-box b1" id="b1Box" hidden>
+    <div class="b1-plan" id="b1Plan" role="group" aria-label="지하 1층 안내도"></div>
+    <p class="b1-legend" id="b1Legend"></p>
+  </div>
+  <section class="map-zones" id="mapOffBox" hidden>
+    <h2 class="also-h">위치 미확인</h2>
+    <div class="links" id="mapOff"></div>
+  </section>
+  <section class="map-zones">
+    <h2 class="also-h">구역별 목록</h2>
+    <div class="links" id="mapList"></div>
+  </section>
+  <p class="src" id="mapSrc"></p>
+</main>
+
+<form class="dock" id="askDock" autocomplete="off" hidden>
+  <ul class="suggest up" id="sugDock" role="listbox" hidden></ul>
+  <div class="dock-in">
+    <input id="qDock" type="search" enterkeyhint="send" maxlength="200" placeholder="이어서 물어보기" aria-label="궁금한 내용">
+    <button class="dock-go" type="submit" aria-label="찾기"><svg class="ic"><use href="#i-send"/></svg></button>
+  </div>
+</form>
+
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <header class="sheet-h">
+    <button class="sheet-back" id="sheetBack" type="button" aria-label="뒤로" hidden><svg class="ic"><use href="#i-back"/></svg></button>
+    <div class="sheet-ht"><p class="sheet-k" id="sheetKick"></p><h2 id="sheetTitle"></h2></div>
+    <button class="sheet-x" id="sheetX" type="button" aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="sheet-b" id="sheetBody"></div>
+</section>
+
+<script src="kb.js"></script>
+<script src="search.js"></script>
+<script src="map.js"></script>
+<script src="b1map.js"></script>
+<script src="places.js"></script>
+<script src="stay.js"></script>
+<script src="guest.js"></script>
+</body>
+</html>

@@ -1,0 +1,371 @@
+{
+  "ui": {
+    "{b} (내 객실)": {
+      "en": "{b} (your room)",
+      "ja": "{b}（ご宿泊の客室）",
+      "zh": "{b}（您的客房）"
+    },
+    "{b} 기준": {
+      "en": "Based on {b}",
+      "ja": "{b}基準",
+      "zh": "以 {b} 为准"
+    },
+    "{f}층": {
+      "en": "Floor {f}",
+      "ja": "{f}階",
+      "zh": "{f}层"
+    },
+    "{n}개 더 보기": {
+      "en": "Show {n} more",
+      "ja": "さらに{n}件を表示",
+      "zh": "再显示{n}项"
+    },
+    "{r}호": {
+      "en": "Room {r}",
+      "ja": "{r}号室",
+      "zh": "{r}号房"
+    },
+    "{s}에 머무시는 동안": {
+      "en": "During your stay at {s},",
+      "ja": "{s}にご滞在中に",
+      "zh": "在 {s} 入住期间"
+    },
+    "가까운 곳 · 가는 길": {
+      "en": "Nearby · Getting there",
+      "ja": "近くの施設・行き方",
+      "zh": "附近·路线"
+    },
+    "객실": {
+      "en": "Room",
+      "ja": "客室",
+      "zh": "客房"
+    },
+    "객실 안내": {
+      "en": "Room info",
+      "ja": "客室のご案内",
+      "zh": "客房信息"
+    },
+    "객실 안내 자세히": {
+      "en": "Room details",
+      "ja": "客室の詳細",
+      "zh": "客房详情"
+    },
+    "객실 정비": {
+      "en": "Room cleaning",
+      "ja": "客室清掃",
+      "zh": "客房整理"
+    },
+    "객실 타입 (선택)": {
+      "en": "Room type (optional)",
+      "ja": "客室タイプ（任意）",
+      "zh": "客房类型（可选）"
+    },
+    "객실 타입 고르기": {
+      "en": "Choose room type",
+      "ja": "客室タイプを選ぶ",
+      "zh": "选择客房类型"
+    },
+    "궁금한 것을 물어보세요 · {b} 기준": {
+      "en": "Ask me anything · based on {b}",
+      "ja": "知りたいことをお尋ねください・{b}基準",
+      "zh": "请输入您的问题·以 {b} 为准"
+    },
+    "귀중품": {
+      "en": "Valuables",
+      "ja": "貴重品",
+      "zh": "贵重物品"
+    },
+    "내 객실": {
+      "en": "My room",
+      "ja": "ご宿泊の客室",
+      "zh": "我的客房"
+    },
+    "내 객실 기준 안내": {
+      "en": "Info for your room",
+      "ja": "ご宿泊の客室に合わせたご案内",
+      "zh": "按您的客房提供的信息"
+    },
+    "내 객실 맞춤 안내": {
+      "en": "Guide for your room",
+      "ja": "客室に合わせたご案内",
+      "zh": "客房专属指南"
+    },
+    "내 객실 안내 보기": {
+      "en": "View info for my room",
+      "ja": "客室のご案内を見る",
+      "zh": "查看我的客房信息"
+    },
+    "내 객실 알려 주기": {
+      "en": "Tell us your room",
+      "ja": "客室を登録する",
+      "zh": "告诉我们您的客房"
+    },
+    "내 객실({b}) 목록 보기": {
+      "en": "See the list for my room ({b})",
+      "ja": "ご宿泊の客室（{b}）の一覧を見る",
+      "zh": "查看我的客房（{b}）清单"
+    },
+    "내 숙소": {
+      "en": "My lodging",
+      "ja": "ご宿泊先",
+      "zh": "我的住处"
+    },
+    "네이버 지도에서 길찾기": {
+      "en": "Directions in Naver Map",
+      "ja": "Naver Mapで経路検索",
+      "zh": "在 Naver Map 查路线"
+    },
+    "답변은 자동 안내(Google Gemini)라 틀릴 수 있어요. 질문은 저장하지 않으니 개인정보는 적지 마세요. 내 위치는 휴대폰 밖으로 보내지 않아요. 내 객실 정보는 이 휴대폰에만 저장하고, 자동 안내에는 동·층·객실 타입만 보내요(호수는 보내지 않아요). 지도 © OpenStreetMap": {
+      "en": "Answers are automated (Google Gemini) and may be wrong. Questions are not saved; please do not include personal information. Your location never leaves your phone. Your room details are saved only on this phone, and the automated guide receives only the building, floor and room type (never the room number). Map © OpenStreetMap",
+      "ja": "回答は自動案内（Google Gemini）のため、誤りがある場合があります。質問は保存されませんが、個人情報は入力しないでください。現在地はスマートフォンの外に送信しません。客室情報はこのスマートフォンにのみ保存し、自動案内には棟・階・客室タイプのみを送ります（部屋番号は送りません）。地図 © OpenStreetMap",
+      "zh": "回答由自动助手(Google Gemini)生成，可能有误。我们不保存问题，请勿输入个人信息。您的位置不会发送到手机以外。客房信息仅保存在本机，自动助手只接收楼栋·楼层·客房类型（不发送房号）。地图 © OpenStreetMap"
+    },
+    "대여 용품": {
+      "en": "Rentals",
+      "ja": "レンタル用品",
+      "zh": "租借用品"
+    },
+    "동을 고르면 요청할 수 있는 물품, 가까운 주차장·편의점, 인원 추가·정비 요금을 그 객실 기준으로 보여 드려요. 일반 안내는 그대로 볼 수 있어요.": {
+      "en": "Pick your building to see the items you can request, the nearest parking and convenience store, and extra-guest and cleaning charges for that room. General info stays available as usual.",
+      "ja": "棟を選ぶと、リクエストできる備品、近くの駐車場・コンビニ、人数追加・清掃料金をその客室に合わせてお見せします。通常のご案内もそのままご覧いただけます。",
+      "zh": "选择楼栋后，将按该客房显示可要求的物品、附近的停车场·便利店、加人·整理费用。一般信息仍可照常查看。"
+    },
+    "머무시는 객실에 맞춰": {
+      "en": "Guidance tailored",
+      "ja": "ご宿泊の客室に合わせて",
+      "zh": "根据您入住的客房"
+    },
+    "묵는 객실 알려 주기": {
+      "en": "Tell us your room",
+      "ja": "ご宿泊の客室を登録",
+      "zh": "告诉我们您入住的客房"
+    },
+    "묵는 객실을 알려 주세요": {
+      "en": "Which room are you staying in?",
+      "ja": "ご宿泊の客室を教えてください",
+      "zh": "请告诉我们您入住的客房"
+    },
+    "바꾸기": {
+      "en": "Change",
+      "ja": "変更",
+      "zh": "更改"
+    },
+    "버스 타는 곳": {
+      "en": "Bus stop",
+      "ja": "バス乗り場",
+      "zh": "巴士乘车处"
+    },
+    "숙소": {
+      "en": "Lodging",
+      "ja": "宿泊棟",
+      "zh": "住宿"
+    },
+    "숙소 고르기": {
+      "en": "Choose lodging",
+      "ja": "宿泊棟を選ぶ",
+      "zh": "选择住宿"
+    },
+    "안내 자료에서 이 객실에 해당하는 줄만 골라 보여 드려요. 가까운 곳은 이 안내의 지도에 있는 곳 중에서 고르고, 거리는 건물 위치 기준 직선거리예요.": {
+      "en": "We show only the lines of our guide that apply to this room. Nearby places are chosen from those on this guide's map, and distances are straight-line from the building.",
+      "ja": "案内資料のうち、この客室に当てはまる行だけを表示します。近くの施設はこの案内の地図にある場所から選び、距離は建物の位置からの直線距離です。",
+      "zh": "只显示指南资料中适用于该客房的内容。附近地点从本指南地图上的地点中选取，距离为从楼栋位置起算的直线距离。"
+    },
+    "안내해 드려요": {
+      "en": "to your room",
+      "ja": "ご案内します",
+      "zh": "为您提供指南"
+    },
+    "약국": {
+      "en": "Pharmacy",
+      "ja": "薬局",
+      "zh": "药店"
+    },
+    "예: 1203": {
+      "en": "e.g. 1203",
+      "ja": "例：1203",
+      "zh": "例：1203"
+    },
+    "요청할 수 있는 물품": {
+      "en": "Items you can request",
+      "ja": "リクエストできる備品",
+      "zh": "可要求的物品"
+    },
+    "욕실 비품": {
+      "en": "Bathroom amenities",
+      "ja": "バスアメニティ",
+      "zh": "浴室用品"
+    },
+    "의무실": {
+      "en": "First Aid Room",
+      "ja": "医務室",
+      "zh": "医务室"
+    },
+    "이 휴대폰에만 저장돼요. 호수는 서버로 보내지 않아요.": {
+      "en": "Saved only on this phone. Your room number is never sent to our server.",
+      "ja": "このスマートフォンにのみ保存されます。部屋番号はサーバーに送信しません。",
+      "zh": "仅保存在本机。房号不会发送到服务器。"
+    },
+    "이 휴대폰에만 저장되고 3주 뒤 저절로 지워져요. 자동 안내에는 동·층·객실 타입만 보내고 호수는 보내지 않아요.": {
+      "en": "Saved only on this phone and deleted automatically after 3 weeks. The automated guide receives only the building, floor and room type — never the room number.",
+      "ja": "このスマートフォンにのみ保存され、3週間後に自動で削除されます。自動案内には棟・階・客室タイプのみを送り、部屋番号は送りません。",
+      "zh": "仅保存在本机，3周后自动删除。自动助手只接收楼栋·楼层·客房类型，不发送房号。"
+    },
+    "잘 모름": {
+      "en": "Not sure",
+      "ja": "わからない",
+      "zh": "不确定"
+    },
+    "저장": {
+      "en": "Save",
+      "ja": "保存",
+      "zh": "保存"
+    },
+    "전기차 충전": {
+      "en": "EV charging",
+      "ja": "EV充電",
+      "zh": "电动车充电"
+    },
+    "주방": {
+      "en": "Kitchen",
+      "ja": "キッチン",
+      "zh": "厨房"
+    },
+    "주차": {
+      "en": "Parking",
+      "ja": "駐車",
+      "zh": "停车"
+    },
+    "주차·차량 등록": {
+      "en": "Parking & car registration",
+      "ja": "駐車・車両登録",
+      "zh": "停车·车辆登记"
+    },
+    "주차장": {
+      "en": "Parking",
+      "ja": "駐車場",
+      "zh": "停车场"
+    },
+    "지도에서 내 위치와 함께 보기": {
+      "en": "View on map with my location",
+      "ja": "現在地と一緒に地図で見る",
+      "zh": "在地图上与我的位置一起查看"
+    },
+    "지도에서 보기": {
+      "en": "View on map",
+      "ja": "地図で見る",
+      "zh": "在地图上查看"
+    },
+    "지우기": {
+      "en": "Clear",
+      "ja": "削除",
+      "zh": "清除"
+    },
+    "직선 약 {km}km": {
+      "en": "~{km} km (straight line)",
+      "ja": "直線で約{km}km",
+      "zh": "直线约{km}km"
+    },
+    "직선 약 {m}m": {
+      "en": "~{m} m (straight line)",
+      "ja": "直線で約{m}m",
+      "zh": "直线约{m}m"
+    },
+    "침구 추가": {
+      "en": "Extra bedding",
+      "ja": "寝具の追加",
+      "zh": "加床品"
+    },
+    "타월": {
+      "en": "Towels",
+      "ja": "タオル",
+      "zh": "毛巾"
+    },
+    "퇴실할 때": {
+      "en": "At check-out",
+      "ja": "チェックアウト時",
+      "zh": "退房时"
+    },
+    "프런트": {
+      "en": "Front desk",
+      "ja": "フロント",
+      "zh": "前台"
+    },
+    "필요한 안내를 모았어요": {
+      "en": "here's everything you need",
+      "ja": "必要なご案内をまとめました",
+      "zh": "所需信息都在这里"
+    },
+    "호수 (선택)": {
+      "en": "Room number (optional)",
+      "ja": "部屋番号（任意）",
+      "zh": "房号（可选）"
+    },
+    "호수는 숫자 3~5자리로 적어 주세요. (예: 1203)": {
+      "en": "Please enter a 3–5 digit room number. (e.g. 1203)",
+      "ja": "部屋番号は3～5桁の数字で入力してください。（例：1203）",
+      "zh": "请输入3~5位数字的房号。（例：1203）"
+    },
+    "요청 물품": {
+      "en": "Requestable items",
+      "ja": "リクエスト備品",
+      "zh": "可要求物品"
+    },
+    "가까운 곳": {
+      "en": "Nearby",
+      "ja": "近くの施設",
+      "zh": "附近"
+    },
+    "뒤로": {
+      "en": "Back",
+      "ja": "戻る",
+      "zh": "返回"
+    },
+    "자동 안내라 틀릴 수 있어요.": {
+      "en": "Automated answers may be wrong.",
+      "ja": "自動案内のため誤りがある場合があります。",
+      "zh": "自动助手的回答可能有误。"
+    },
+    "취사 가능한 층": {
+      "en": "Cooking allowed on this floor",
+      "ja": "調理可能な階",
+      "zh": "可做饭楼层"
+    },
+    "취사 가능한 층 · 밥솥 등은 요청": {
+      "en": "Cooking allowed · rice cooker etc. on request",
+      "ja": "調理可能な階・炊飯器などはリクエスト",
+      "zh": "可做饭楼层·电饭锅等需另行要求"
+    },
+    "조리 불가 층": {
+      "en": "No cooking on this floor",
+      "ja": "調理不可の階",
+      "zh": "不可做饭楼层"
+    },
+    "객실 타입: {t}": {
+      "en": "Room type: {t}",
+      "ja": "客室タイプ：{t}",
+      "zh": "客房类型：{t}"
+    },
+    "{a} 중 하나예요": {
+      "en": "One of: {a}",
+      "ja": "{a} のいずれかです",
+      "zh": "为 {a} 之一"
+    },
+    "호수로 알아본 것: {x}": {
+      "en": "From your room number: {x}",
+      "ja": "部屋番号から分かったこと：{x}",
+      "zh": "根据房号：{x}"
+    }
+  },
+  "names": {
+    "소노벨 Tower D (호텔)": {
+      "en": "Sono Belle Tower D (Hotel)",
+      "ja": "Sono Belle Tower D（ホテル）",
+      "zh": "Sono Belle Tower D（酒店）"
+    },
+    "오션월드 빌리지": {
+      "en": "Ocean World Village",
+      "ja": "Ocean World Village",
+      "zh": "Ocean World Village"
+    }
+  }
+}

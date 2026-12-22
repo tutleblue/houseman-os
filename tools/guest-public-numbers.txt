@@ -1,0 +1,18 @@
+# 투숙객 안내에 쓰는 전화번호 중, 하우스맨 앱 공개 자료(venues.js · mapdata.js · custVisible 소스)에 없던 것.
+# 전부 소노 공식 홈페이지 식음·편의시설 상세 페이지에 공개된 번호다 (2026-09-23 수집).
+# 여기 없는 번호가 kb.js에 들어가면 tools/guest-audit.js가 실패한다. 출처를 확인하지 않은 번호는 적지 말 것.
+033-439-4430  인피니티 풀          /village_vp/featured/detail/ADD00122220
+033-439-7437  셰프스키친·라플레르   /complex_vp/diningviewall/detail/DIN00038724
+033-439-4356  더 엘테이스          /complex_vp/diningviewall/detail/DIN00025816
+033-439-7888  미채원               /complex_vp/diningviewall/detail/DIN00016596
+033-439-4475  식객 명품한우관       /complex_vp/diningviewall/detail/DIN00039646
+033-439-4470  식객                 /complex_vp/diningviewall/detail/DIN00021206
+033-439-4357  더 로딘              /complex_vp/diningviewall/detail/DIN00025355
+033-439-7404  연안식당&고래감자탕   /complex_vp/diningviewall/detail/DIN00009220
+033-439-7370  도미노 피자          /complex_vp/diningviewall/detail/DIN00019362
+033-439-7251  BBQ 셀프가든         /complex_vp/diningviewall/detail/DIN00022589
+031-765-7965  셔틀버스 문의 (주)버스라인   /footer/customerCenter/faq (교통/기타 > 셔틀버스)
+033-439-7573  곤돌라 긴급전화      /belle_vp/facilitiesviewall/detail/ADD00132431 (2026-09-28 수집)
+033-439-4420  라 마티나            /complex_vp/diningviewall/detail/DIN00027660 (2026-09-28 수집)
+033-439-4523  포레스타             /complex_vp/diningviewall/detail/DIN00027199 (2026-09-28 수집)
+1644-0063     소노펠리체 컨트리클럽 예약·문의   https://www.sonofelicecc.com/rsvguide.rsvGuide.dp/dmparse.dm · FAQ 「컨트리 클럽 예약규정」 (2026-09-28 수집)

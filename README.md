@@ -5,7 +5,7 @@
 
 ## 사용 (휴대폰 설치)
 
-1. 휴대폰 브라우저에서 **https://jykim5215.github.io/houseman-os/** 접속
+1. 휴대폰 브라우저에서 **https://tutleblue.github.io/houseman-os/** 접속
 2. 메뉴 → **"홈 화면에 추가"** (Android: Chrome 메뉴, iPhone: 공유 → 홈 화면에 추가)
 3. 홈 화면 아이콘으로 실행하면 일반 앱처럼 전체화면으로 동작
 4. **업데이트**: 개발자가 이 저장소에 푸시하면 다음 실행/새로고침 때 자동 반영. 새 버전이 감지되면 상단에 "지금 업데이트" 배너가 뜬다.
@@ -18,7 +18,7 @@
 1. GitHub → Settings → Developer settings → **Fine-grained personal access token** 발급
    - Repository access: `houseman-os-data` **하나만**
    - Permissions: **Contents → Read and write** 만
-2. https://jykim5215.github.io/houseman-os/seal.html 접속(오프라인 동작) → 토큰 + 데이터 저장소 + **팀 암호** 입력 → "봉인하기"
+2. https://tutleblue.github.io/houseman-os/seal.html 접속(오프라인 동작) → 토큰 + 데이터 저장소 + **팀 암호** 입력 → "봉인하기"
 3. 출력된 JSON을 이 저장소의 **`docs/team.json`** 으로 커밋
    - team.json에는 토큰이 **팀 암호로 암호화(AES-GCM + PBKDF2 20만회)** 되어 들어간다. 평문 토큰은 어디에도 안 남는다.
 4. 근무자들에게 **팀 암호**만 공유

@@ -146,18 +146,17 @@ const Logic = (() => {
   }
   function bldLabel(id) { const b = Store.buildings().find((x) => x.id === id); return b ? `${b.name}(${b.id})` : id; }
 
-  function searchSources(text) {
-    const toks = tokens(text); if (!toks.length) return [];
-    // 동을 미리 고를 필요 없음. 문장에 동이 있으면 그 동을 크게 가산할 뿐, 잘라내지는 않는다.
-    // (하드 필터링하면 '펫 침구류'처럼 다른 동 자료에 답이 있는 질문을 통째로 놓친다)
+  /* 자료 검색은 knowledge.js의 통합 인덱스로 넘겼다.
+     소스뿐 아니라 시설 41곳·FAQ 52문항까지 같은 인덱스에서 찾는다. */
+  function searchKnowledge(text) {
     const want = bldFromText(text);
-    const bonus = (s) => !want ? 0 : (s.bld === want ? 2 : s.bld === '*' ? 0.5 : -0.5);
-    const enabled = Store.load().sources.filter((s) => s.enabled !== false);
-    const hits = enabled.map((s) => ({ s, score: toks.reduce((a, t) => a + (s.content.includes(t) ? 1 : 0) + (s.title.includes(t) ? 0.5 : 0), 0) }))
-      .filter((x) => x.score > 0)
-      .map((x) => ({ ...x, score: x.score + bonus(x.s) }));
-    hits.sort((a, b) => a.s.priority - b.s.priority || b.score - a.score);
-    return hits.map((x) => x.s);
+    return Knowledge.search(text, { bld: want, limit: 6 }).map((x) => x.c);
+  }
+  // (하위 호환) 예전 이름 — 지식 청크가 가리키는 원본 소스 목록을 돌려준다
+  function searchSources(text) {
+    const seen = new Set();
+    return searchKnowledge(text).filter((c) => c.kind === 'source' && !seen.has(c.srcId) && seen.add(c.srcId))
+      .map((c) => Store.find('sources', c.srcId)).filter(Boolean);
   }
 
   function answer(text) {
@@ -173,18 +172,33 @@ const Logic = (() => {
     if (/습득물|분실물/.test(text)) return { kind: 'answer', refused: false, internalText: `보관중 ${b.lostStored.length}건` + (b.lostUrgent.length ? `, 긴급 ${b.lostUrgent.length}건: ` + b.lostUrgent.map((l) => `${tag(l)}${l.desc}(${l.room || l.place})`).join(', ') : ''), sources: src('습득물 집계') };
     if (/하자|시설/.test(text)) return { kind: 'answer', refused: false, internalText: b.openDefects.length ? '진행중 ' + b.openDefects.map((d) => `${tag(d)}${d.room} ${d.title}(${STAGE_KO[d.stage]})`).join(', ') : '진행중 하자가 없습니다.', sources: src('하자 집계') };
     if (/브리핑/.test(text)) return { kind: 'briefing' };
-    const rs = searchSources(text);
+    const rs = searchKnowledge(text);
     if (!rs.length) return { kind: 'answer', refused: true, internalText: '등록된 자료와 DB에서 근거를 찾지 못했습니다. 데이터 탭에서 관련 문서를 등록하면 답할 수 있습니다.', sources: [] };
     const top = rs[0];
     const toks = tokens(text);
-    const conflict = rs.length > 1 && rs.some((r) => r.priority !== top.priority) ? `우선순위가 다른 출처가 함께 검색됐습니다. 높은 출처("${top.title}")를 채택했습니다.` : null;
+    const conflict = rs.length > 1 && rs.some((r) => r.priority !== top.priority) ? `우선순위가 다른 출처가 함께 검색됐습니다. 관련도가 가장 높은 "${top.title}"를 채택했습니다.` : null;
+    // 손님에게 그대로 읽어 줄 문장이 있으면(FAQ의 say) 그걸 쓰고, 없으면 고객 안내 가능한 자료에서 뽑는다
+    const sayer = rs.find((r) => r.say);
     const cust = rs.find((r) => r.custVisible);
     const clip = (t) => t.length > 140 ? t.slice(0, 140) + '…' : t;
-    // 질문 토큰과 관련된 문장/줄만 뽑아 "묻는 것만" 답한다 (전체 나열 방지)
+    // 청크는 이미 질문에 걸린 조각이지만, 긴 청크는 한 번 더 좁혀 "묻는 것만" 답한다
     // 동을 안 물어봤어도 어느 동 자료인지는 항상 밝힌다
     const pre = (!want && top.bld && top.bld !== '*') ? `**${bldLabel(top.bld)}** — ` : '';
-    return { kind: 'answer', refused: false, customerText: cust ? extract(cust.content, toks) : null, internalText: pre + extract(top.content, toks) + (top.custVisible ? '' : ' _(내부 자료)_'), conflict,
-      sources: rs.slice(0, 3).map((r, i) => ({ type: 'doc', n: i + 1, id: r.id, title: r.title, meta: `${['', '① 내부', '② VINFO', '③ 공식홈', '④ 메모'][r.priority] || ''} · ${(r.collectedAt || '').slice(0, 10)}${r.custVisible ? ' · 고객 안내 가능' : ' · 내부'}`, snippet: clip(r.content) })) };
+    // 청크는 이미 질문에 걸린 조각이고 320자 근처로 잘려 있다. 요금표처럼 항목이 줄지어 있는 것은
+    // 한 문장만 뽑으면 오히려 묻는 것을 빼먹으므로, 340자를 넘는 것만 다시 좁힌다.
+    // 그때도 머리말(예: [오션월드 하이시즌 요금])과 앞쪽 금액을 통째로 놓치지 않게 한다.
+    // 머리말 조각을 항상 앞에 붙이고, 거기에 이미 답이 있으면 더 붙이지 않는다.
+    let body = top.text;
+    if (top.text.length > 340) {
+      const lead = top.text.slice(0, 300).replace(/\s+\S*$/, '');
+      const pick = extract(top.text, toks);
+      const first = pick.split('\n')[0].slice(0, 30);
+      body = lead.includes(first) ? lead + ' …' : lead + ' …\n' + pick;
+    }
+    return { kind: 'answer', refused: false,
+      customerText: sayer ? sayer.say : (cust ? (cust.text.length > 200 ? extract(cust.text, toks) : cust.text) : null),
+      internalText: pre + body + (top.custVisible ? '' : ' _(내부 자료)_'), conflict,
+      sources: rs.slice(0, 3).map((r, i) => ({ type: 'doc', n: i + 1, id: r.srcId || r.id, title: r.title, meta: r.meta, snippet: clip(r.text) })) };
   }
 
   /* AI에 넘길 현재 동 데이터 스냅샷 (개인 연락처 등은 제외) */
@@ -204,10 +218,11 @@ const Logic = (() => {
       습득물: rows('lost', scope).map((l) => ({ id: l.id, 동: B(l), 품목: l.desc, 객실: l.room || l.place, 귀중품: !!l.valuable, 상태: l.status, 기한: l.deadline })),
       하자: rows('defects', scope).map((d) => ({ id: d.id, 동: B(d), 객실: d.room, 제목: d.title, 단계: STAGE_KO[d.stage] || d.stage, 상세: clip(d.detail, 80) })),
       톡: rows('messages', scope).slice(-25).map((m) => ({ id: m.id, 동: B(m), 종류: m.type, 작성자: m.author, 내용: clip(m.text, 160), 시각: m.ts })),
-      자료: Store.load().sources.filter((s) => s.enabled !== false && (!want || s.bld === want || s.bld === '*'))
-        .map((s) => ({ 제목: s.title, 동: s.bld === '*' ? '공통' : bldLabel(s.bld), 우선순위: s.priority, 고객안내가능: !!s.custVisible, 본문: clip(s.content, 3000) })),
+      // 활성 소스 전부를 3000자씩 통째로 넣던 것을 질문에 걸린 상위 청크로 바꿨다.
+      // 자료가 늘어도 토큰이 터지지 않고, 관련 없는 문서가 답을 흐리지 않는다.
+      자료: Knowledge.context(text, { bld: want, maxChunks: 14, maxChars: 6000 }),
     };
   }
 
-  return { statusBoard, briefing, parseCommand, answer, searchSources, snapshot, dday, daysSince, tracked, bldFromText, bldLabel, STAGES, STAGE_KO };
+  return { statusBoard, briefing, parseCommand, answer, searchSources, searchKnowledge, snapshot, dday, daysSince, tracked, bldFromText, bldLabel, STAGES, STAGE_KO };
 })();

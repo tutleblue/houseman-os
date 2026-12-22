@@ -1,0 +1,12 @@
+# 투숙객 안내 — Cloudflare Pages 설정
+# 정적 파일은 docs/guest(GitHub Pages와 같은 폴더), 서버 함수는 이 폴더의 functions/.
+# 배포: 이 폴더에서  npx --yes wrangler@latest pages deploy
+# 비밀값: GEMINI_API_KEY 는 `wrangler pages secret put GEMINI_API_KEY --project-name vivaldis-guest` 로만 넣는다. 여기에 적지 말 것.
+name = "vivaldis-guest"
+pages_build_output_dir = "../../docs/guest"
+compatibility_date = "2026-09-20"
+
+[vars]
+# 앞에서부터 시도하고, 몰림(503)·한도(429)·지연이면 다음 모델로
+# 가벼운(lite) 모델만 쓴다 — 사용자 결정(2026-09-30). flash-latest는 3.5 Flash를 가리켜 단가가 약 4.5배라 뺐다
+GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite"

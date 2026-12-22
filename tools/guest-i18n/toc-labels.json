@@ -1,0 +1,142 @@
+{
+  "입실·퇴실": {
+    "en": "Check-in & out",
+    "ja": "チェックイン・アウト",
+    "zh": "入住·退房"
+  },
+  "추가 요금·예약": {
+    "en": "Extra charges & bookings",
+    "ja": "追加料金・予約",
+    "zh": "附加费用·预订"
+  },
+  "비품·요청": {
+    "en": "Amenities & requests",
+    "ja": "備品・リクエスト",
+    "zh": "客房用品·需求"
+  },
+  "객실 이용": {
+    "en": "Using your room",
+    "ja": "客室の利用",
+    "zh": "客房使用"
+  },
+  "소노벨": {
+    "en": "Sono Belle",
+    "ja": "Sono Belle",
+    "zh": "Sono Belle"
+  },
+  "그 밖의 숙소": {
+    "en": "Other stays",
+    "ja": "その他の宿泊棟",
+    "zh": "其他住宿"
+  },
+  "요금·할인": {
+    "en": "Prices & discounts",
+    "ja": "料金・割引",
+    "zh": "价格·优惠"
+  },
+  "운영·이용 수칙": {
+    "en": "Hours & rules",
+    "ja": "営業・利用ルール",
+    "zh": "开放时间·须知"
+  },
+  "안에서": {
+    "en": "Inside",
+    "ja": "施設内",
+    "zh": "园内"
+  },
+  "스키월드": {
+    "en": "Ski World",
+    "ja": "Ski World",
+    "zh": "Ski World"
+  },
+  "스노위랜드": {
+    "en": "Snowy Land",
+    "ja": "Snowy Land",
+    "zh": "Snowy Land"
+  },
+  "사계절 놀거리": {
+    "en": "All-season fun",
+    "ja": "オールシーズンの遊び",
+    "zh": "四季游乐"
+  },
+  "비바 플렉스 몰 (지하)": {
+    "en": "Viva Flex Mall (B1)",
+    "ja": "Viva Flex Mall（地下）",
+    "zh": "Viva Flex Mall（地下）"
+  },
+  "실내 체험·키즈": {
+    "en": "Indoor & kids",
+    "ja": "屋内体験・キッズ",
+    "zh": "室内体验·儿童"
+  },
+  "야외·자연": {
+    "en": "Outdoors & nature",
+    "ja": "屋外・自然",
+    "zh": "户外·自然"
+  },
+  "한눈에·배달": {
+    "en": "Overview & delivery",
+    "ja": "一覧・デリバリー",
+    "zh": "总览·外送"
+  },
+  "뷔페": {
+    "en": "Buffets",
+    "ja": "ビュッフェ",
+    "zh": "自助餐"
+  },
+  "식당": {
+    "en": "Restaurants",
+    "ja": "レストラン",
+    "zh": "餐厅"
+  },
+  "비바 플렉스 몰": {
+    "en": "Viva Flex Mall",
+    "ja": "Viva Flex Mall",
+    "zh": "Viva Flex Mall"
+  },
+  "카페·간편식": {
+    "en": "Cafés & quick bites",
+    "ja": "カフェ・軽食",
+    "zh": "咖啡·简餐"
+  },
+  "편의점·매장": {
+    "en": "Stores & shops",
+    "ja": "コンビニ・ショップ",
+    "zh": "便利店·商店"
+  },
+  "차로 올 때": {
+    "en": "By car",
+    "ja": "車で来る場合",
+    "zh": "自驾前往"
+  },
+  "버스로 올 때": {
+    "en": "By bus",
+    "ja": "バスで来る場合",
+    "zh": "乘巴士前往"
+  },
+  "아플 때": {
+    "en": "If you feel unwell",
+    "ja": "体調が悪いとき",
+    "zh": "身体不适时"
+  },
+  "연락·분실물": {
+    "en": "Contacts & lost items",
+    "ja": "連絡先・忘れ物",
+    "zh": "联系方式·失物"
+  },
+  "편의 시설": {
+    "en": "Facilities",
+    "ja": "便利施設",
+    "zh": "便利设施"
+  },
+  "그 밖의 안내": {
+    "en": "More",
+    "ja": "その他",
+    "zh": "其他"
+  },
+  "돌아갈 때": {
+    "en": "Heading home",
+    "ja": "帰るとき",
+    "zh": "返程"
+  }
+}

@@ -881,3 +881,43 @@ h3{letter-spacing:-.02em}
 .vcard .vmeta{font-size:11.5px;color:var(--text-2);line-height:1.45}
 .vcard .vtel{font-size:11px;color:var(--dim);font-weight:700}
 a.tel{color:var(--accent);font-weight:800;text-decoration:none}
+
+/* ── 사진 첨부 필드 (습득물·하자 시트) ── */
+.shotrow{display:flex;align-items:center;gap:8px;margin-top:2px}
+.shotbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 15px;border-radius:999px;
+  border:1px solid var(--accent-line);color:var(--accent);font-weight:700;font-size:12.5px}
+.shotbtn:active{background:var(--accent-bg);transform:scale(.96)}
+.shotnote{font-size:11.5px;color:var(--dim)}
+.shots{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.shots:empty{margin:0}
+.shot{position:relative;display:inline-block}
+.shot img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.shot .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:999px;
+  background:var(--danger);color:#fff;font-size:11px;font-weight:700;line-height:1}
+
+/* 목록 행 썸네일 — 탭하면 전체화면 */
+.rthumb{position:relative;flex:none;width:44px;height:44px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.rthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.rthumb i{position:absolute;right:2px;bottom:2px;background:rgba(20,12,6,.78);color:#fff;
+  font-size:10px;font-weight:700;font-style:normal;padding:1px 5px;border-radius:999px}
+.tmsg .bub img{cursor:zoom-in}
+
+/* ── 장비 격자 보기 ── */
+.eqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.eqcell{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:12px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:72px;justify-content:center}
+.eqcell b{font-size:13px;font-weight:800}
+.eqcell .k{font-size:10.5px;color:var(--dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eqcell .b{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:999px;background:var(--ok)}
+.eqcell .b.w{background:var(--warn)} .eqcell .b.d{background:var(--danger)}
+.eqcell.alarm{box-shadow:inset 0 3px 0 var(--danger)}
+.eqcell.warn2{box-shadow:inset 0 3px 0 var(--warn)}
+.eqcell:active{transform:scale(.96)}
+
+/* 번호 범위 입력 */
+.rangerow{display:flex;gap:10px}
+.rangerow>div{flex:1}
+/* 도구줄 안의 추가 버튼 — .rowitem 안에서만 스타일이 있어 여기서는 맨몸으로 삐져나왔다 */
+.toolrow .act{flex:none;min-height:40px;padding:0 14px;border-radius:999px;color:var(--accent);
+  font-weight:700;font-size:12.5px;display:inline-flex;align-items:center;white-space:nowrap}
+.toolrow .act:active{background:var(--accent-bg);transform:scale(.96)}

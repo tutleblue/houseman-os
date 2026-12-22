@@ -133,3 +133,6 @@ const Venues = (() => {
   };
   return { forPlace, cats, all, search, at };
 })();
+
+/* const 전역은 window에 붙지 않는다 — knowledge.js가 window.Venues로 확인하므로 명시적으로 노출한다. */
+window.Venues = Venues;
