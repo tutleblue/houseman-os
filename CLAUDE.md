@@ -56,6 +56,9 @@ tools/guest-audit.js  ← 손님 앱 유출 검사. guest/kb.js를 고치면 반
   ※ 손님 챗 AI: Gemini 키는 Cloudflare 비밀값 GEMINI_API_KEY에만. 앱·저장소·wrangler.toml에 절대 쓰지 말 것.
     프롬프트는 cloudflare/guest/functions/_lib/prompt.js. 근거는 서버가 search.js로 고른다(앱이 보낸 자료 금지).
 cloudflare/guest/  ← 손님 앱 서버 함수(/api/chat)·손님 전용 프롬프트·Pages 설정
+tools/houseman-sync-test.mjs     ← store.js·logic.js를 고치면 반드시 실행 (가짜 서버 + 기기 여러 대)
+tools/houseman-offline-check.mjs ← docs/sw.js를 고치면 실행
+  ※ 시드 행의 updatedAt은 빈 값으로 둔다(날짜를 찍으면 새 기기가 팀 데이터를 덮는다). 재고 수량은 applyChanges로만 바꾼다(증감 기록이 남아야 다른 기기와 합쳐진다).
 project/         ← 설계 문서 (HANDOFF/DATA_MODEL/UI_CANDIDATES). 배포되지 않음
 android/         ← APK 빌드용 Bubblewrap 설정
 .github/workflows/android-apk.yml  ← APK를 클라우드에서 빌드해 Release에 첨부

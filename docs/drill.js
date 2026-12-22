@@ -553,7 +553,7 @@ const Drill = (() => {
   function liveOnFloor(fl) {
     if (!fl.length) return [];
     const d = Store.load();
-    const inF = (room) => { const s = String(room || ''); const f = s.length >= 4 ? +s.slice(0, 2) : +s.slice(0, 1); return fl.includes(f); };
+    const inF = (room) => { const s = Logic.roomNo(room); return !!s && fl.includes(s.length >= 4 ? +s.slice(0, 2) : +s.slice(0, 1)); };   // "1204호"로 적은 것도 찾는다
     const out = [];
     (d.defects || []).filter((x) => x.bld === bld.bld && x.stage !== 'done' && inF(x.room))
       .forEach((x) => out.push({ room: x.room, text: `${x.title} — ${Logic.STAGE_KO[x.stage] || x.stage}`, k: 'bad' }));
@@ -566,8 +566,8 @@ const Drill = (() => {
     const d = Store.load();
     const flags = (RoomData.has(bld.bld) ? RoomData.onFloor(bld.bld, r.floor) : []).find((x) => x.no === r.no);
     const tags = (flags && flags.tags) || [];
-    const defects = (d.defects || []).filter((x) => x.bld === bld.bld && String(x.room) === r.no);
-    const lost = (d.lost || []).filter((x) => x.bld === bld.bld && String(x.room) === r.no);
+    const defects = (d.defects || []).filter((x) => x.bld === bld.bld && Logic.roomNo(x.room) === r.no);
+    const lost = (d.lost || []).filter((x) => x.bld === bld.bld && Logic.roomNo(x.room) === r.no);
     const open = defects.filter((x) => x.stage !== 'done');
     const st = Store.ROOM_STATUS[r.status] || Store.ROOM_STATUS.unknown;
     return {

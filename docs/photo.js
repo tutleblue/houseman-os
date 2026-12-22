@@ -1,6 +1,7 @@
 /* 사진 공통 계층 — 뷰어 · 압축 · 고르기 · 첨부 필드를 한 곳에 모았다.
    톡 / 습득물 / 하자 / 시설 드릴다운이 모두 이걸 쓴다. 같은 기능을 네 곳에 따로 만들지 않는다.
-   사진은 db.files(dataUrl)로 들어가고, db는 비공개 저장소로만 동기화된다. 공개 docs/에는 사진을 두지 않는다. */
+   사진은 db.files(dataUrl)로 들어갔다가, 팀 서버에 연결되면 비공개 저장소 files/ 로 한 장씩 옮겨지고 db에는 주소(path)만 남는다.
+   공개 docs/에는 사진을 두지 않는다. */
 'use strict';
 
 const Photo = (() => {
@@ -91,28 +92,31 @@ const Photo = (() => {
   function save(dataUrls, worker) {
     return (dataUrls || []).map((u) => Store.addRow('files', { dataUrl: u }, { worker }));
   }
-  function urls(fileIds) {
-    if (!fileIds || !fileIds.length) return [];
-    const files = Store.load().files;
-    return fileIds.map((id) => { const f = files.find((x) => x.id === id); return f && f.dataUrl; }).filter(Boolean);
+  /* 그림 한 칸 — 기기에 없으면 자리만 그려 두고 hydrate()가 받아서 채운다 */
+  const img = (id) => { const u = Store.fileNow(id); return `<img ${u ? `src="${esc(u)}"` : 'class="wait"'} data-fid="${esc(id)}" alt="사진">`; };
+  function hydrate(root) {
+    (root || document).querySelectorAll('img[data-fid].wait').forEach((im) => {
+      Store.fileLoad(im.dataset.fid).then((u) => { if (u) { im.src = u; im.classList.remove('wait'); } else { im.alt = '사진을 아직 받지 못했습니다'; im.classList.add('miss'); } });
+    });
   }
+  const urls = async (fileIds) => (await Promise.all((fileIds || []).map((id) => Store.fileLoad(id)))).filter(Boolean);
   /* 목록 행에 붙일 썸네일 한 칸 (없으면 빈 문자열) */
   function thumb(fileIds) {
-    const u = urls(fileIds);
-    if (!u.length) return '';
-    return `<button class="rthumb" data-photos="${esc(JSON.stringify(fileIds))}"><img src="${u[0]}" alt="사진">${u.length > 1 ? `<i>${u.length}</i>` : ''}</button>`;
+    const ids = fileIds || [];
+    if (!ids.length) return '';
+    return `<button class="rthumb" data-photos="${esc(JSON.stringify(ids))}">${img(ids[0])}${ids.length > 1 ? `<i>${ids.length}</i>` : ''}</button>`;
   }
   /* thumb()로 그린 버튼들을 뷰어에 연결한다 */
   function bindThumbs(root) {
     (root || document).querySelectorAll('[data-photos]').forEach((b) => b.onclick = (e) => {
       e.stopPropagation();
       let ids = []; try { ids = JSON.parse(b.dataset.photos); } catch { return; }
-      view(urls(ids), 0);
+      urls(ids).then((u) => (u.length ? view(u, 0) : window.Nav && Nav.toast('사진을 아직 받지 못했습니다')));
     });
   }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  return { view, compress, pick, field, save, urls, thumb, bindThumbs };
+  return { view, compress, pick, field, save, urls, img, hydrate, thumb, bindThumbs };
 })();
 
 /* const 전역은 window에 붙지 않는다 — 다른 파일이 window.Photo로 확인하므로 명시적으로 노출한다. */

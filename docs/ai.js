@@ -6,11 +6,16 @@
 const AI = (() => {
   const LS = 'hos.ai';
   const MODELS = {
-    anthropic: ['claude-opus-4-8', 'claude-sonnet-5', 'claude-haiku-4-5'],
-    gemini: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'],
-    openai: ['gpt-4.1-mini', 'gpt-4.1'],
+    anthropic: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'],
+    gemini: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'],
+    openai: ['gpt-6-luna'],
   };
-  const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || null; } catch { return null; } };
+  /* 서비스가 끝났거나 끝날 모델 → 제공사가 안내한 대체 모델 (2026-12-23 공식 문서 확인: gemini 2026-12-01, gpt-4.1 2027-01-14).
+     예전에 저장해 둔 설정과 팀 공유 설정도 읽을 때 바꿔 쓴다 */
+  const MOVED = { 'gemini-2.5-flash': 'gemini-3.5-flash-lite', 'gemini-2.5-pro': 'gemini-3.8-flash', 'gpt-4.1': 'gpt-6-luna', 'gpt-4.1-mini': 'gpt-6-luna' };
+  const load = () => { try { const c = JSON.parse(localStorage.getItem(LS)) || null; return c && MOVED[c.model] ? { ...c, model: MOVED[c.model] } : c; } catch { return null; } };
+  // 새 모델들은 답을 쓰기 전에 생각한 분량도 이 한도에 들어간다. 1,500으로는 답이 중간에 잘린다
+  const MAX_OUT = 8000;
   const save = (c) => c ? localStorage.setItem(LS, JSON.stringify(c)) : localStorage.removeItem(LS);
   const enabled = () => { const c = load(); return !!(c && c.key && c.provider); };
 
@@ -46,8 +51,9 @@ const AI = (() => {
         'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
-        model: cfg.model || 'claude-opus-4-8',
-        max_tokens: 1500,
+        model: cfg.model || MODELS.anthropic[0],
+        max_tokens: MAX_OUT,
+        ...(cfg.model === 'claude-haiku-4-5' ? {} : { output_config: { effort: 'low' } }),   // 현장 질문은 짧다 — 빨리 답하게
         system,
         messages: [{ role: 'user', content: user }],
       }),
@@ -59,7 +65,7 @@ const AI = (() => {
   }
 
   async function callGemini(cfg, system, user) {
-    const model = cfg.model || 'gemini-2.5-flash';
+    const model = cfg.model || MODELS.gemini[0];
     // 키는 URL이 아니라 헤더로 (URL에 비밀 노출 금지)
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
@@ -67,7 +73,7 @@ const AI = (() => {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { maxOutputTokens: 1500 },
+        generationConfig: { maxOutputTokens: MAX_OUT },
       }),
     });
     if (!r.ok) throw new Error('Gemini API ' + r.status + ' — ' + (await r.text()).slice(0, 160));
@@ -81,8 +87,8 @@ const AI = (() => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + cfg.key },
       body: JSON.stringify({
-        model: cfg.model || 'gpt-4.1-mini',
-        max_tokens: 1500,
+        model: cfg.model || MODELS.openai[0],
+        max_completion_tokens: MAX_OUT,
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
       }),
     });

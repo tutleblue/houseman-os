@@ -26,14 +26,15 @@ const Store = (() => {
   ];
 
   /* ── 시드: 실제 업무 자료(현장 카드·지식 소스)만. 샘플 재고/장비/톡은 넣지 않는다. ── */
-  const SEED_VERSION = 13;
+  const SEED_VERSION = 14;
+  const isTombed = (d, entity, id) => (d.tombs || []).some((t) => t.e === entity && t.id === id);
   function seed() {
     const db = {
       rev: 1, seedVersion: SEED_VERSION, updatedAt: now(),
       buildings: BUILDINGS.map((b) => ({ ...b })),
       config: { updatedAt: '' },
       users: [], workers: [],
-      stock: [], equipment: [], lost: [], defects: [], quickref: [], sources: [], messages: [], files: [], rooms: [], audit: [],
+      stock: [], equipment: [], lost: [], defects: [], quickref: [], sources: [], messages: [], files: [], rooms: [], audit: [], tombs: [], ops: [],
     };
     seedReference(db);
     return db;
@@ -41,7 +42,8 @@ const Store = (() => {
 
   // 참고자료 시드 — 멱등: 이미 있는 id는 건너뜀(기존 기기도 매 로드 시 누락분만 추가)
   function seedReference(db) {
-    const S = (o) => { if (!db.sources.some((s) => s.id === o.id)) db.sources.push(o); };
+    // 시드 행의 updatedAt은 비운다 — 설치한 날짜가 찍히면 새 기기의 초기값이 팀이 고쳐 둔 자료를 이긴다
+    const S = (o) => { if (!db.sources.some((s) => s.id === o.id) && !isTombed(db, 'sources', o.id)) db.sources.push({ ...o, updatedAt: '' }); };
     seedQuickB(db);
     seedSupplies(db);
     // 지식 소스 (id 결정적 — 기기 간 동기화 시 중복 방지)
@@ -195,6 +197,8 @@ const Store = (() => {
     if (!db.messages) db.messages = [];
     if (!db.rooms) db.rooms = [];
     if (!db.files) db.files = [];
+    if (!db.tombs) db.tombs = [];     // 지운 것 표시 — 동기화 때 다른 기기의 사본이 되살아나지 않게
+    if (!db.ops) db.ops = [];         // 아직 서버에 반영되지 않은 재고 증감(이 기기에만)
     // updatedAt을 비워 둔다 — 빈 config가 '최신'으로 이겨서 팀 공유 AI 키를 지우던 문제 방지
     if (!db.config) db.config = { updatedAt: '' };
     if (!db.users) db.users = [];
@@ -207,13 +211,23 @@ const Store = (() => {
       // 목록 단위로 넣었던 소스를 상세판으로 갈아끼운다. 지식 소스만 정리하며 근무 데이터는 건드리지 않는다.
       const OBSOLETE = ['src-roomtypes-2026', 'src-facilities-2026'];
       db.sources = (db.sources || []).filter((x) => !OBSOLETE.includes(x.id));
+      // v0.25: 예전 시드가 남긴 '설치일' 도장을 지운다(사람이 고친 행은 시각까지 있으므로 건드리지 않는다)
+      (db.sources || []).forEach((x) => { if (/^\d{4}-\d{2}-\d{2}$/.test(x.updatedAt || '') && !x.updatedBy) x.updatedAt = ''; });
+      (db.rooms || []).forEach((x) => { if (x.status === 'unknown' && !x.updatedBy) x.updatedAt = ''; });
       seedReference(db); // 멱등 — 이미 있는 id는 건너뜀
       db.seedVersion = SEED_VERSION;
       persist();
     }
     return db;
   }
-  function persist() { db.updatedAt = now(); localStorage.setItem(LS_DB, JSON.stringify(db)); }
+  /* 저장 공간이 차면 예외가 나는데, 예전에는 화면 뒤에서 조용히 사라졌다 → 실패를 알리고 앱은 계속 쓴다 */
+  let saveFail = null; const saveListeners = [];
+  const tellSave = (m) => { if (m === saveFail) return; saveFail = m; saveListeners.forEach((f) => { try { f(m); } catch { } }); };
+  function saveLocal() {
+    try { localStorage.setItem(LS_DB, JSON.stringify(db)); tellSave(null); return true; }
+    catch (e) { tellSave('이 기기의 저장 공간이 가득 차 방금 내용을 저장하지 못했습니다.'); return false; }
+  }
+  function persist() { db.updatedAt = now(); return saveLocal(); }
 
   const COLLECTIONS = ['stock', 'equipment', 'lost', 'defects', 'quickref', 'sources', 'messages', 'files', 'rooms'];
   const EDITABLE = {
@@ -226,6 +240,45 @@ const Store = (() => {
     messages: ['text'],
     rooms: ['status', 'type', 'note', 'no', 'floor'],
   };
+
+  /* ── 값 검사 ── 모든 쓰기가 지나는 applyChanges에서 형식이 틀린 값을 막는다(챗·AI 제안 포함) */
+  const isTs = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/.test(v);
+  const V = {
+    text: (max) => (v) => v == null || (typeof v === 'string' && v.length <= max),
+    need: (max) => (v) => typeof v === 'string' && !!v.trim() && v.length <= max,
+    int: (v) => Number.isInteger(v) && v >= 0 && v <= 999999,
+    intOrNull: (v) => v == null || (Number.isInteger(v) && v >= 0 && v <= 999999),
+    ts: (v) => v == null || v === '' || isTs(v),
+    bool: (v) => typeof v === 'boolean',
+    ids: (v) => v == null || (Array.isArray(v) && v.length <= 20 && v.every((x) => typeof x === 'string' && x.length <= 60)),
+    one: (...list) => (v) => list.includes(v),
+  };
+  const CHECK = {
+    stock: { qty: V.int, min: V.intOrNull, item: V.need(80) },
+    equipment: { battery: V.one('ok', 'low', 'bad'), condition: V.one('ok', 'broken', 'lost'), borrower: V.text(40), loanedAt: V.ts, dueAt: V.ts, label: V.need(60) },
+    lost: { status: V.one('stored', 'handed_over'), handedAt: V.ts, deadline: V.ts, valuable: V.bool, desc: V.need(200), fileIds: V.ids },
+    defects: { stage: V.one('reported', 'first_check', 'second_action', 'transferred', 'done'), title: V.need(200), fileIds: V.ids },
+    sources: { enabled: V.bool, custVisible: V.bool, title: V.need(200), content: V.need(200000) },
+    messages: { text: V.text(4000) },
+    rooms: { status: V.one('unknown', 'vacant', 'occupied', 'out', 'broken'), floor: V.int },
+  };
+  const NUMERIC = { stock: ['qty', 'min'], rooms: ['floor'] };
+  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  /* 변경 목록을 실제 행과 맞춰 본다. 하나라도 틀리면 던진다 → 미리보기와 반영이 같은 검사를 쓴다 */
+  function checkChanges(changes) {
+    if (!Array.isArray(changes) || !changes.length) throw new Error('바꿀 내용이 없습니다');
+    return changes.map((c) => {
+      const entity = c && c.entity, field = c && c.field;
+      if (!Object.prototype.hasOwnProperty.call(EDITABLE, entity) || !EDITABLE[entity].includes(field)) throw new Error(`수정 불가: ${entity}.${field}`);
+      const row = find(entity, c.entityId);
+      if (!row) throw new Error('대상을 찾을 수 없습니다');
+      let v = c.newValue === undefined ? null : c.newValue;
+      if ((NUMERIC[entity] || []).includes(field) && typeof v === 'string' && /^\d{1,6}$/.test(v.trim())) v = Number(v);
+      const chk = (CHECK[entity] || {})[field] || V.text(4000);
+      if (!chk(v)) throw new Error(`형식이 맞지 않는 값입니다: ${field} → ${String(JSON.stringify(v)).slice(0, 40)}`);
+      return { ...c, newValue: v, row, old: row[field] };
+    });
+  }
 
   // 관리자가 넣은 AI 키를 팀 전체에 공유(비공개 저장소로만 동기화). 키는 사용자가 입력.
   function setSharedAI(aiCfg) {
@@ -254,7 +307,7 @@ const Store = (() => {
         RoomData.onFloor(b.id, +f).forEach((r) => {
           const id = roomId(b.id, r.no);
           if (d.rooms.some((x) => x.id === id)) return;
-          d.rooms.push({ id, bld: b.id, no: r.no, floor: +f, type: '', status: 'unknown', note: '', updatedAt: now() });
+          d.rooms.push({ id, bld: b.id, no: r.no, floor: +f, type: '', status: 'unknown', note: '', updatedAt: '' });   // 시각을 비워 팀이 표시한 상태가 이기게
           n++;
         });
       });
@@ -296,56 +349,84 @@ const Store = (() => {
 
   function find(entity, id) { return (load()[entity] || []).find((r) => r.id === id); }
 
+  /* 감사 로그 한 줄 */
+  function logAudit(a) {
+    db.audit.unshift({ id: uid('a'), ts: now(), worker: '', reason: null, channel: 'manual', undone: false, undoOf: null, ...a });
+    if (db.audit.length > 800) db.audit.length = 800;
+    return db.audit[0].id;
+  }
+  /* 재고 증감 기록 — 두 기기가 같은 재고를 고쳐도 둘 다 반영되게, 서버에는 '값'이 아니라 '얼마나 바뀌었나'를 더한다.
+     n은 기기마다 늘어나는 번호. 서버의 stockSeq[기기]보다 큰 것만 아직 반영되지 않은 것이다(응답이 끊겨도 두 번 더하지 않는다). */
+  function pushOp(id, d) {
+    if (!d) return;
+    const open = db.ops.find((o) => o.id === id && o.n > (db.opsSent || 0));
+    if (open) { open.d += d; return; }
+    const last = Math.max(db.opsSent || 0, (db.stockSeq || {})[DEVICE] || 0, ...db.ops.map((o) => o.n));
+    db.ops.push({ n: Math.max(last + 1, Date.now()), id, d });
+  }
+
   function applyChanges(changes, opts) {
-    const worker = opts.worker || '';
-    const channel = opts.channel || 'manual';
+    load(); opts = opts || {};
+    const worker = opts.worker || '', channel = opts.channel || 'manual';
+    const list = checkChanges(changes);      // 먼저 전부 검사하고, 통과했을 때만 한 번에 반영한다
     const auditIds = [];
-    for (const c of changes) {
-      if (!EDITABLE[c.entity] || !EDITABLE[c.entity].includes(c.field)) throw new Error(`수정 불가: ${c.entity}.${c.field}`);
-      const row = find(c.entity, c.entityId);
-      if (!row) throw new Error('대상을 찾을 수 없습니다');
-      const old = row[c.field];
-      if (old === c.newValue) continue;
-      const aid = uid('a');
-      db.audit.unshift({ id: aid, ts: now(), bld: row.bld, worker, entity: c.entity, entityId: c.entityId, field: c.field, old, new: c.newValue, reason: c.reason || opts.reason || null, channel, undone: false, undoOf: c.undoOf || null });
+    for (const c of list) {
+      const row = c.row, old = row[c.field];
+      if (same(old, c.newValue)) continue;
+      auditIds.push(logAudit({ bld: row.bld, worker, entity: c.entity, entityId: c.entityId, field: c.field, old, new: c.newValue, reason: c.reason || opts.reason || null, channel, undoOf: c.undoOf || null }));
+      if (c.entity === 'stock' && c.field === 'qty') pushOp(row.id, c.newValue - (Number(old) || 0));
       row[c.field] = c.newValue;
       row.updatedAt = now(); row.updatedBy = worker;
-      auditIds.push(aid);
     }
-    if (db.audit.length > 800) db.audit.length = 800;
     persist(); Sync.schedule();
     return auditIds;
   }
 
+  const rowName = (r) => r.desc || r.title || r.item || r.text || r.label || r.id;
   function addRow(entity, row, opts) {
     row.id = row.id || uid(entity[0]);
     row.bld = row.bld || bld();
     row.updatedAt = now(); row.updatedBy = opts && opts.worker;
     load()[entity].unshift(row);
-    db.audit.unshift({ id: uid('a'), ts: now(), bld: row.bld, worker: (opts && opts.worker) || '', entity, entityId: row.id, field: '(신규)', old: null, new: row.desc || row.title || row.content || row.item || row.text || row.label || row.id, reason: (opts && opts.reason) || null, channel: (opts && opts.channel) || 'manual', undone: false, undoOf: null });
+    logAudit({ bld: row.bld, worker: (opts && opts.worker) || '', entity, entityId: row.id, field: '(신규)', old: null, new: row.desc || row.title || row.content || rowName(row), reason: (opts && opts.reason) || null, channel: (opts && opts.channel) || 'manual' });
     persist(); Sync.schedule();
     return row.id;
+  }
+  function tomb(entity, id) {
+    db.tombs = (db.tombs || []).filter((t) => !(t.e === entity && t.id === id));
+    db.tombs.push({ e: entity, id, ts: now() });
   }
   // 삭제도 쓰기다 — 감사 로그를 남긴다. 그 행이 붙들고 있던 사진은 함께 지워 db가 부풀지 않게 한다.
   function delRow(entity, id, opts) {
     const arr = load()[entity]; const i = arr.findIndex((r) => r.id === id);
     if (i < 0) return;
     const row = arr[i];
-    arr.splice(i, 1);
+    arr.splice(i, 1); tomb(entity, id);
+    if (entity === 'stock') db.ops = db.ops.filter((o) => o.id !== id);
     const orphans = [].concat(row.fileIds || [], row.fileId ? [row.fileId] : []);
     if (orphans.length) {
       const stillUsed = (fid) => ['messages', 'lost', 'defects'].some((e) => (db[e] || []).some((r) => r.fileId === fid || (r.fileIds || []).includes(fid)));
-      db.files = (db.files || []).filter((f) => !(orphans.includes(f.id) && !stillUsed(f.id)));
+      db.files = (db.files || []).filter((f) => { const gone = orphans.includes(f.id) && !stillUsed(f.id); if (gone) tomb('files', f.id); return !gone; });
     }
-    db.audit.unshift({ id: uid('a'), ts: now(), bld: row.bld, worker: (opts && opts.worker) || '', entity, entityId: id, field: '(삭제)', old: row.desc || row.title || row.item || row.label || row.text || id, new: null, reason: (opts && opts.reason) || null, channel: (opts && opts.channel) || 'manual', undone: false, undoOf: null });
-    if (db.audit.length > 800) db.audit.length = 800;
+    logAudit({ bld: row.bld, worker: (opts && opts.worker) || '', entity, entityId: id, field: '(삭제)', old: rowName(row), new: null, reason: (opts && opts.reason) || null, channel: (opts && opts.channel) || 'manual' });
     persist(); Sync.schedule();
   }
 
+  /* 되돌리기 — 그 칸이 그 뒤에 또 바뀌었으면 막는다(뒤 변경까지 지워지므로). 등록·삭제 기록은 대상이 아니다. */
+  function undoBlock(a) {
+    if (!a || a.undone || a.undoOf || String(a.field || '').startsWith('(')) return '취소할 수 없는 항목입니다';
+    const row = find(a.entity, a.entityId);
+    if (!row) return '이미 삭제된 항목이라 되돌릴 수 없습니다';
+    const list = db.audit, at = list.indexOf(a);
+    const later = list.some((x, k) => k < at && x.entity === a.entity && x.entityId === a.entityId && x.field === a.field && !x.undone && !x.undoOf);
+    if (later || !same(row[a.field], a.new)) return '그 뒤에 값이 또 바뀌어 되돌릴 수 없습니다. 지금 값을 보고 직접 고쳐 주세요.';
+    return null;
+  }
+  const canUndo = (a) => !undoBlock(a);
   function undo(auditId, worker) {
     const a = load().audit.find((x) => x.id === auditId);
     if (!a) throw new Error('감사 로그를 찾을 수 없습니다');
-    if (a.undone || a.field === '(신규)') throw new Error('취소할 수 없는 항목입니다');
+    const why = undoBlock(a); if (why) throw new Error(why);
     const ids = applyChanges([{ entity: a.entity, entityId: a.entityId, field: a.field, newValue: a.old, reason: '실행 취소', undoOf: a.id }], { worker, channel: 'undo' });
     a.undone = true; persist();
     return ids;
@@ -430,10 +511,15 @@ const Store = (() => {
   };
 
   /* ── 초기화 ── */
+  const WIPE = ['stock', 'equipment', 'lost', 'defects', 'messages', 'files', 'audit'];
   function clearOperational() {
     const d = load();
-    ['stock', 'equipment', 'lost', 'defects', 'messages', 'files', 'audit'].forEach((k) => { d[k] = []; });
-    persist(); Sync.schedule();
+    // 비운 시각을 남긴다 — 그보다 오래된 사본은 다른 기기·서버에서 돌아와도 버린다
+    d.cleared = d.cleared || {};
+    WIPE.forEach((k) => { d[k] = []; d.cleared[k] = now(); });
+    d.ops = [];
+    logAudit({ bld: bld(), entity: '전체', entityId: '', field: '(비움)', old: null, new: '근무 데이터 비우기' });
+    FileBox.clear(); persist(); Sync.schedule();
   }
   function resetSeed() { localStorage.removeItem(LS_DB); db = null; load(); Sync.schedule(); }
 
@@ -441,6 +527,8 @@ const Store = (() => {
   const Sync = (() => {
     let cfg = null;
     try { cfg = JSON.parse(localStorage.getItem(LS_CFG)); } catch { cfg = null; }
+    // 2026-12: GitHub 계정 이름이 바뀌었다. 예전 이름으로 연결된 기기를 새 이름으로 이어 준다(토큰은 그대로 유효)
+    if (cfg && /^jykim5215\//.test(cfg.repo || '')) { cfg.repo = cfg.repo.replace(/^jykim5215\//, 'tutleblue/'); try { localStorage.setItem(LS_CFG, JSON.stringify(cfg)); } catch { } }
     let status = cfg ? 'idle' : 'local';
     let lastSha = null, timer = null, listeners = [], onRemoteChange = null, lastError = null;
     // 첫 동기화가 끝나기 전에 로그인 화면을 띄우면 "계정 없음"으로 보여 중복 계정이 생긴다.
@@ -455,17 +543,48 @@ const Store = (() => {
     const b64e = (s) => btoa(unescape(encodeURIComponent(s)));
     const b64d = (s) => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
 
+    const stampOf = (r) => String(r.updatedAt || r.ts || '');
+    const TOMB_DAYS = 180;
     function merge(remote, local) {
       const out = { ...remote };
+      // 지운 표시와 '전체 비움' 시각을 먼저 합친다
+      const tm = new Map();
+      [...(remote.tombs || []), ...(local.tombs || [])].forEach((t) => { const k = t.e + '|' + t.id, ex = tm.get(k); if (!ex || t.ts > ex.ts) tm.set(k, t); });
+      const oldest = localIso(new Date(Date.now() - TOMB_DAYS * 86400000));
+      out.tombs = Array.from(tm.values()).filter((t) => t.ts > oldest);
+      const cleared = { ...(remote.cleared || {}) };
+      Object.entries(local.cleared || {}).forEach(([k, v]) => { if (String(v) > String(cleared[k] || '')) cleared[k] = v; });
+      if (Object.keys(cleared).length) out.cleared = cleared;
+      const alive = (key, r) => {
+        const t = tm.get(key + '|' + r.id);
+        if (t && stampOf(r) <= t.ts) return false;              // 지운 뒤에 고친 것이면 살린다
+        return !(cleared[key] && stampOf(r) <= cleared[key]);
+      };
       for (const key of COLLECTIONS) {
         const map = new Map();
         (remote[key] || []).forEach((r) => map.set(r.id, r));
-        (local[key] || []).forEach((r) => { const ex = map.get(r.id); if (!ex || String(r.updatedAt || r.ts || '') > String(ex.updatedAt || ex.ts || '')) map.set(r.id, r); });
-        out[key] = Array.from(map.values());
+        (local[key] || []).forEach((r) => { const ex = map.get(r.id); if (!ex || stampOf(r) > stampOf(ex)) map.set(r.id, r); });
+        out[key] = Array.from(map.values()).filter((r) => alive(key, r));
       }
+      // 재고 수량은 '서버 값 + 아직 안 보낸 이 기기의 증감'
+      const acked = (remote.stockSeq || {})[DEVICE] || 0;
+      const ops = (local.ops || []).filter((o) => o.n > acked);
+      const rq = new Map((remote.stock || []).map((r) => [r.id, Number(r.qty) || 0]));
+      out.stock = out.stock.map((r) => {
+        if (!rq.has(r.id)) return r;
+        const qty = Math.max(0, ops.reduce((a, o) => (o.id === r.id ? a + o.d : a), rq.get(r.id)));
+        return qty === r.qty ? r : { ...r, qty };
+      });
+      out.ops = ops;
+      if (local.opsSent) out.opsSent = local.opsSent;
+      if (ops.length) out.stockSeq = { ...(remote.stockSeq || {}), [DEVICE]: Math.max(...ops.map((o) => o.n)) };
+      // 사진은 한쪽이라도 서버에 올렸으면 그 주소를 쓴다
+      const paths = new Map(); [...(remote.files || []), ...(local.files || [])].forEach((f) => { if (f.path) paths.set(f.id, f.path); });
+      out.files = out.files.map((f) => { if (!paths.has(f.id)) return f; const { dataUrl, ...rest } = f; return { ...rest, path: paths.get(f.id) }; });
       const am = new Map();
       [...(remote.audit || []), ...(local.audit || [])].forEach((a) => { if (!am.has(a.id) || a.undone) am.set(a.id, a); });
-      out.audit = Array.from(am.values()).sort((a, b) => (b.ts || '').localeCompare(a.ts || '')).slice(0, 800);
+      out.audit = Array.from(am.values()).filter((a) => a.field === '(비움)' || !(cleared.audit && String(a.ts || '') <= cleared.audit))
+        .sort((a, b) => (b.ts || '').localeCompare(a.ts || '')).slice(0, 800);
       out.buildings = (remote.buildings && remote.buildings.length) ? remote.buildings : local.buildings;
       out.workers = Array.from(new Set([...(remote.workers || []), ...(local.workers || [])]));
       const um = new Map();
@@ -479,7 +598,44 @@ const Store = (() => {
       out.config = { ...older, ...newer };
       return out;
     }
+    /* 서버로 나가는 모양 — 이 기기에만 두는 값(ops)과 아직 못 올린 사진은 뺀다 */
+    function wire(d, remote) {
+      const { ops, opsSent, ...o } = d;
+      const known = new Set(((remote && remote.files) || []).map((f) => f.id));
+      o.files = (d.files || []).filter((f) => f.path || known.has(f.id));
+      return o;
+    }
     const norm = (d) => JSON.stringify({ ...d, rev: 0, updatedAt: 0 });
+
+    /* db.json이 1MB를 넘으면 GitHub이 본문을 비워 보낸다 → 같은 판(sha)을 통째로 다시 받는다 */
+    async function readBody(j) {
+      if (j.content) return b64d(j.content);
+      if (!j.size) return '';
+      const r = await fetch(`https://api.github.com/repos/${cfg.repo}/git/blobs/${j.sha}`, { headers: { 'Authorization': 'Bearer ' + cfg.token, 'Accept': 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } });
+      if (!r.ok) throw new Error('큰 데이터 파일을 받지 못했습니다 (' + r.status + ')');
+      return r.text();
+    }
+
+    /* 사진 올리기 — db.json 안에 넣지 않고 비공개 저장소 files/ 에 한 장씩 따로 둔다 */
+    const PER_ROUND = 8;
+    async function pushFiles() {
+      let n = 0, more = false;
+      for (const f of (db.files || []).filter((x) => x.dataUrl && !x.path)) {
+        if (n >= PER_ROUND) { more = true; break; }
+        const m = String(f.dataUrl).match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+        if (!m || !/^[\w-]{1,60}$/.test(f.id)) continue;
+        const path = `files/${f.id}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
+        const r = await api(path, { method: 'PUT', body: JSON.stringify({ message: `photo ${f.id}`, content: m[2], branch: cfg.branch || 'main' }) });
+        // 422 = 이미 같은 이름이 있다(앞서 올렸는데 응답만 끊긴 경우) — id가 한 번만 쓰이므로 같은 사진이다
+        if (!r.ok && r.status !== 422) break;                    // 다음 동기화 때 다시. 원본은 기기에 남아 있다
+        await FileBox.keep(f.id, f.dataUrl);
+        const live = (db.files || []).find((x) => x.id === f.id); if (live) { live.path = path; delete live.dataUrl; }
+        n++;
+      }
+      if (n) saveLocal();
+      if (more) again = true;
+      return n;
+    }
 
     // 저장소 자체에 접근 가능한지 (contents 404가 '파일 없음'인지 '권한 없음'인지 구분용)
     const repoInfo = () => fetch(`https://api.github.com/repos/${cfg.repo}`, {
@@ -487,14 +643,22 @@ const Store = (() => {
     });
     async function ghMsg(res) { try { const j = await res.clone().json(); return j && j.message ? ' — ' + j.message : ''; } catch { return ''; } }
 
-    async function pullPush() {
+    // 한 번에 하나만 돈다 — 겹치면 서로의 sha·합친 결과를 덮는다. 도는 중에 또 부르면 끝난 뒤 한 번 더 돈다
+    let running = null, again = false;
+    function pullPush() {
+      if (running) { again = true; return running; }
+      running = syncOnce().finally(() => { running = null; if (again) { again = false; schedule(300); } });
+      return running;
+    }
+    async function syncOnce() {
       if (!cfg || !cfg.repo || !cfg.token) return;
+      load();
       setStatus('syncing');
       try {
         const path = cfg.path || 'data/db.json';
         let remote = null;
         const res = await api(path);
-        if (res.status === 200) { const j = await res.json(); lastSha = j.sha; remote = JSON.parse(b64d(j.content)); }
+        if (res.status === 200) { const j = await res.json(); lastSha = j.sha; const body = await readBody(j); remote = body.trim() ? JSON.parse(body) : null; }
         else if (res.status === 404) {
           // 파일이 없는 건지, 저장소에 접근을 못 하는 건지 구분
           const rr = await repoInfo();
@@ -508,11 +672,15 @@ const Store = (() => {
 
         const merged = ensureFixedUser(remote ? merge(remote, db) : db);
         if (JSON.stringify(merged) !== JSON.stringify(db)) {
-          db = merged; localStorage.setItem(LS_DB, JSON.stringify(db));
+          db = merged; saveLocal();
           if (onRemoteChange) onRemoteChange();
         }
-        if (!remote || norm(remote) !== norm(merged)) {
-          const put = await api(path, { method: 'PUT', body: JSON.stringify({ message: `sync ${DEVICE} ${now()}`, content: b64e(JSON.stringify(merged)), branch: cfg.branch || 'main', ...(lastSha ? { sha: lastSha } : {}) }) });
+        if (await pushFiles() && onRemoteChange) onRemoteChange();
+        // 사진을 올리는 동안 바뀐 내용까지 지금 값으로 보낸다. 보낸 증감의 번호를 적어 두면 그 뒤의 변경은 새 번호를 받는다
+        if (db.ops.length) { db.opsSent = Math.max(...db.ops.map((o) => o.n)); db.stockSeq = { ...((remote && remote.stockSeq) || {}), [DEVICE]: db.opsSent }; }
+        const out = wire(db, remote);
+        if (!remote || norm(remote) !== norm(out)) {
+          const put = await api(path, { method: 'PUT', body: JSON.stringify({ message: `sync ${DEVICE} ${now()}`, content: b64e(JSON.stringify(out)), branch: cfg.branch || 'main', ...(lastSha ? { sha: lastSha } : {}) }) });
           if (put.status === 409 || put.status === 422) { setStatus('idle'); return schedule(1500); }
           if (put.status === 404) {
             // 읽기는 됐는데 쓰기가 404 → GitHub이 권한 부족을 404로 가린 것
@@ -630,6 +798,38 @@ const Store = (() => {
     };
   })();
 
+  /* ── 사진 꺼내기 ── 올린 사진은 기기의 별도 보관함(Cache Storage)에 두고, 없으면 비공개 저장소에서 받는다 */
+  const FileBox = (() => {
+    const BOX = 'vivaldis-photos', mem = new Map();
+    const OKURL = /^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|blob:.+)$/;   // 그 밖의 주소는 화면에 넣지 않는다
+    const key = (id) => './_photo/' + encodeURIComponent(id);
+    const box = () => (typeof caches === 'undefined' ? Promise.resolve(null) : caches.open(BOX).catch(() => null));
+    const row = (id) => (load().files || []).find((f) => f.id === id);
+    async function put(id, blob) { try { const c = await box(); if (c) await c.put(key(id), new Response(blob)); } catch { } }
+    return {
+      /* 지금 바로 그릴 수 있는 주소(없으면 '') */
+      now(id) { const f = row(id), u = (f && f.dataUrl) || mem.get(id) || ''; return OKURL.test(u) ? u : ''; },
+      async load(id) {
+        const have = this.now(id); if (have) return have;
+        const f = row(id); if (!f || !f.path) return null;
+        try {
+          const c = await box(), hit = c && await c.match(key(id));
+          let blob = hit ? await hit.blob() : null;
+          if (!blob) {
+            const cfg = Sync.cfg; if (!cfg || !cfg.token) return null;
+            const r = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${encodeURI(f.path)}?ref=${cfg.branch || 'main'}`, { headers: { Authorization: 'Bearer ' + cfg.token, Accept: 'application/vnd.github.raw+json' } });
+            if (!r.ok) return null;
+            blob = await r.blob(); await put(id, blob);
+          }
+          const type = /\.png$/.test(f.path) ? 'image/png' : /\.webp$/.test(f.path) ? 'image/webp' : 'image/jpeg';
+          const u = URL.createObjectURL(new Blob([blob], { type })); mem.set(id, u); return u;
+        } catch { return null; }
+      },
+      async keep(id, dataUrl) { mem.set(id, dataUrl); try { const b = dataUrl.split(',')[1]; await put(id, new Blob([b64ToBuf(b)])); } catch { } },
+      clear() { mem.clear(); if (typeof caches !== 'undefined') caches.delete(BOX).catch(() => {}); },
+    };
+  })();
+
   const b64ToBuf = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const bufToB64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
   const Team = {
@@ -655,7 +855,9 @@ const Store = (() => {
   };
 
   return {
-    load, persist, applyChanges, addRow, delRow, undo, find, seed,
+    load, persist, applyChanges, checkChanges, addRow, delRow, undo, canUndo, find, seed,
+    fileNow: (id) => FileBox.now(id), fileLoad: (id) => FileBox.load(id),
+    onSaveError(f) { saveListeners.push(f); if (saveFail) f(saveFail); }, get saveError() { return saveFail; },
     Sync, Team, Auth, uid, now, today, days, DEVICE, BUILDINGS,
     inBld, clearOperational, resetSeed, setSharedAI, getSharedAI,
     ROOM_STATUS, ensureRooms, roomsOn, setRoomStatus, roomId, privateFile, roomPhoto,

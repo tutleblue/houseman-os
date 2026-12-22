@@ -1,6 +1,6 @@
 ﻿/* 하우스맨 노트 — UI v0.5 (동별 분리 · 챗 모드 · 팀 톡 · 관리자 PIN) */
 'use strict';
-const APP_VERSION = '0.24.0';
+const APP_VERSION = '0.25.0';
 
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -79,19 +79,36 @@ function briefingCard() {
   aiMsg('교대 브리핑 · ' + bldName(), (lines.length ? '확인할 항목 ' + lines.length + '건입니다.<ul class="blist">' + lines.map((l) => `<li><span class="tag">${l.tag}</span><span>${esc(l.text)}</span></li>`).join('') + '</ul>' : '확인할 항목이 없습니다. ✅'));
 }
 
+/* 변경 미리보기 — 대상·동·전→후를 저장된 값에서 직접 그린다. 승인하는 순간 값이 달라졌으면(다른 근무자가 먼저 고침) 다시 보여 준다 */
 function renderProposal(p) {
+  let shown;
+  try { shown = Logic.describe(p.changes); } catch (e) { return aiMsg('', `바꿀 수 없는 내용입니다: ${esc(e.message)}`); }
+  const why = p.reason || (p.changes[0] && p.changes[0].reason) || '';
   const m = aiMsg('', `<div class="proposal"><div class="head"><svg class="ic sm"><use href="#i-note"/></svg>변경 미리보기 — 승인 후에만 반영</div>
-    <div class="prow"><b>${esc(p.summary)}</b>${p.before ? `<span class="why">현재: ${p.before.map(([k, v]) => `${k} <span class="old">${esc(String(v ?? '—'))}</span>`).join(' · ')}</span>` : ''}</div>
+    ${shown.map((g) => `<div class="prow"><b><span class="st i">${esc(g.bld)}</span> ${esc(g.name)}</b>${g.rows.map((r) => `<span class="why">${esc(r.field)} <span class="old">${esc(r.from)}</span> → <b class="new">${esc(r.to)}</b></span>`).join('')}</div>`).join('')}
+    ${p.warn ? `<div class="prow"><span class="why">⚠️ ${esc(p.warn)}</span></div>` : ''}${why ? `<div class="prow"><span class="why">사유: ${esc(why)}</span></div>` : ''}
     <div class="acts"><button class="btn filled" data-ok>승인하고 저장</button><button class="btn" data-no>취소</button></div></div>`);
   m.querySelector('[data-ok]').onclick = () => {
     try {
-      const ids = Store.applyChanges(p.changes, { worker: W(), channel: 'ai' });
+      if (JSON.stringify(Logic.describe(p.changes)) !== JSON.stringify(shown)) {
+        m.remove(); aiMsg('', '그사이 값이 바뀌어 다시 계산했습니다. 확인하고 승인해 주세요.');
+        const again = p.text ? Logic.parseCommand(p.text) : p;
+        return again && again.kind === 'proposal' ? renderProposal(again) : aiMsg('', '다시 말씀해 주세요.');
+      }
+      const ids = Store.applyChanges(p.changes, { worker: W(), channel: 'ai', reason: why || null });
       const at = Store.now();
-      Store.addRow('messages', { type: 'done', author: W() || '관리자', text: p.summary, meta: { detail: (p.changes[0] && p.changes[0].reason) || '', at }, ts: at }, { worker: W() });
+      const done = shown.map((g) => `${g.name} — ${g.rows.map((r) => `${r.field} ${r.from} → ${r.to}`).join(', ')}`).join(' / ');
+      const row = Store.find(p.changes[0].entity, p.changes[0].entityId);
+      const mid = Store.addRow('messages', { bld: row && row.bld, type: 'done', author: W() || '관리자', text: done, meta: { detail: why, at }, ts: at }, { worker: W() });
       m.querySelector('.proposal').outerHTML = `<div class="okmsg">✅ <b>처리 완료</b> · ${esc(at.slice(11, 16))} ${W() ? '· ' + esc(W()) : ''}
         <div class="meta" style="margin-top:4px">완료보고가 톡에 기록됐습니다</div>
         <button class="btn" style="padding:3px 12px;font-size:11.5px;margin-top:6px" data-undo>↩ 취소</button></div>`;
-      const ub = m.querySelector('[data-undo]'); if (ub) ub.onclick = () => { ids.slice().reverse().forEach((id) => { try { Store.undo(id, W()); } catch {} }); ub.outerHTML = '<span class="meta">복원됨</span>'; refreshAll(); };
+      const ub = m.querySelector('[data-undo]');
+      if (ub) ub.onclick = () => {
+        const bad = []; ids.slice().reverse().forEach((id) => { try { Store.undo(id, W()); } catch (e) { bad.push(e.message); } });
+        if (!bad.length) Store.delRow('messages', mid, { worker: W(), reason: '실행 취소' });
+        ub.outerHTML = `<span class="meta">${bad.length ? esc(bad[0]) : '복원됨'}</span>`; refreshAll();
+      };
       refreshAll();
     } catch (e) { alert(e.message); }
   };
@@ -113,15 +130,26 @@ function needAdmin(runWhenAdmin) {
 }
 
 function renderDelete(p) {
+  // 무엇이 지워지는지 저장된 글로 보여 준다
+  const list = p.ids.map((id) => Store.find(p.entity, id)).filter(Boolean);
+  if (!list.length) return aiMsg('', '지울 항목을 찾지 못했습니다.');
+  const line = (r) => `${r.type === 'notice' ? '[공지] ' : ''}${String(r.text || r.title || r.item || '(사진)').slice(0, 50)}`;
+  const blds = [...new Set(list.map((r) => Logic.bldLabel(r.bld)))].join(', ');
   const m = aiMsg('', `<div class="proposal"><div class="head"><svg class="ic sm"><use href="#i-note"/></svg>삭제 미리보기 — 승인 후에만 반영</div>
-    <div class="prow"><b>${esc(p.summary)}</b>${p.preview ? `<span class="why">${p.preview.map((t) => esc(String(t).slice(0, 50))).join(' · ')}${p.ids.length > 5 ? ' 외' : ''}</span>` : ''}</div>
+    <div class="prow"><b><span class="st i">${esc(blds)}</span> 톡 ${list.length}건 삭제</b><span class="why">${list.slice(0, 5).map((r) => esc(line(r))).join('<br>')}${list.length > 5 ? `<br>외 ${list.length - 5}건` : ''}</span><span class="why">지우면 되돌릴 수 없습니다</span></div>
     <div class="acts"><button class="btn filled" data-ok>승인하고 삭제</button><button class="btn" data-no>취소</button></div></div>`);
   m.querySelector('[data-ok]').onclick = () => {
-    p.ids.forEach((id) => Store.delRow(p.entity, id));
-    m.querySelector('.proposal').outerHTML = `<div class="okmsg">✅ ${esc(p.summary)} 완료</div>`;
+    list.forEach((r) => Store.delRow(p.entity, r.id, { worker: W(), reason: p.reason || '챗에서 삭제', channel: 'ai' }));
+    m.querySelector('.proposal').outerHTML = `<div class="okmsg">✅ 톡 ${list.length}건 삭제 완료</div>`;
     refreshAll();
   };
   m.querySelector('[data-no]').onclick = () => { m.querySelector('.proposal').outerHTML = '<div class="body" style="border:none;box-shadow:none;padding:6px 0;color:var(--dim)">취소됨</div>'; };
+}
+/* 되묻기 — 고를 것이 있으면 눌러서 이어 간다 */
+function renderClarify(p) {
+  const c = p.candidates || [];
+  const m = aiMsg('', `${esc(p.question)}${c.length ? '<ul class="blist">' + c.map((x, i) => (x.send ? `<li><button class="btn" data-pick="${i}">${esc(x.label)}</button></li>` : `<li>${esc(x)}</li>`)).join('') + '</ul>' : ''}`);
+  m.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => send(c[Number(b.dataset.pick)].send));
 }
 
 async function send(text) {
@@ -134,15 +162,15 @@ async function send(text) {
     if (p.kind === 'proposal') return void needAdmin(() => renderProposal(p));
     if (p.kind === 'delete') return void needAdmin(() => renderDelete(p));
     if (p.kind === 'newNotice') return void needAdmin(() => {
-      const mm = aiMsg('', `<div class="proposal"><div class="head">공지 등록 미리보기</div><div class="prow"><b>${esc(p.text)}</b></div>
+      const mm = aiMsg('', `<div class="proposal"><div class="head">공지 등록 미리보기</div><div class="prow"><b><span class="st i">${esc(Logic.bldLabel(p.bld))}</span> ${esc(p.text)}</b></div>
         <div class="acts"><button class="btn filled" data-ok>등록</button><button class="btn" data-no>취소</button></div></div>`);
       mm.querySelector('[data-ok]').onclick = () => {
-        Store.addRow('messages', { type: 'notice', author: W() || '관리자', text: p.text, ts: Store.now() }, { worker: W() });
+        Store.addRow('messages', { bld: p.bld, type: 'notice', author: W() || '관리자', text: p.text, ts: Store.now() }, { worker: W() });
         mm.querySelector('.proposal').outerHTML = '<div class="okmsg">✅ 공지가 톡에 등록됐습니다</div>'; refreshAll();
       };
       mm.querySelector('[data-no]').onclick = () => { mm.querySelector('.proposal').outerHTML = '<div class="body" style="border:none;box-shadow:none;padding:6px 0;color:var(--dim)">취소됨</div>'; };
     });
-    if (p.kind === 'clarify') return aiMsg('', `${esc(p.question)}${p.candidates ? '<ul class="blist">' + p.candidates.map((c) => `<li>${esc(c)}</li>`).join('') + '</ul>' : ''}`);
+    if (p.kind === 'clarify') return void renderClarify(p);
   }
 
   const a = Logic.answer(text);
@@ -157,11 +185,10 @@ async function send(text) {
   try {
     const r = await AI.ask(text, Logic.snapshot(text));
     thinking.remove();
-    if (r.kind === 'propose' && Array.isArray(r.changes) && r.changes.length) {
-      return void needAdmin(() => renderProposal({ summary: r.summary || '변경 제안', changes: r.changes.map((c) => ({ ...c, reason: r.reason || text })) }));
-    }
-    if (r.kind === 'delete' && Array.isArray(r.ids) && r.ids.length) {
-      return void needAdmin(() => renderDelete({ entity: r.entity || 'messages', ids: r.ids, summary: r.summary || '삭제', preview: [] }));
+    if (r.kind === 'propose' || r.kind === 'delete') {
+      let ok; try { ok = Logic.checkAI(r); } catch (e) { return aiMsg('', `AI 제안을 적용할 수 없습니다: ${esc(e.message)}`); }
+      const reason = String(r.reason || text).slice(0, 200);
+      return void needAdmin(() => (r.kind === 'propose' ? renderProposal({ changes: ok.changes, reason }) : renderDelete({ ...ok, reason })));
     }
     aiMsg('', md(r.text || '답을 만들지 못했습니다.') + `<div class="meta" style="margin-top:6px">${esc(AI.providerName())}</div>`);
   } catch (e) {
@@ -244,7 +271,13 @@ function qtySheet(s) {
   upd();
   $$('#sheetBody [data-d]').forEach((btn) => btn.onclick = () => { val = Math.max(0, val + Number(btn.dataset.d)); upd(); });
   $('#sheetBody [data-c]').onclick = closeSheet;
-  $('#sheetBody [data-ok]').onclick = () => { if (val !== s.qty) Store.applyChanges([{ entity: 'stock', entityId: s.id, field: 'qty', newValue: val, reason: $('#qr').value.trim() || null }], { worker: W() }); closeSheet(); refreshAll(); };
+  $('#sheetBody [data-ok]').onclick = () => {
+    // 창을 열어 둔 사이 다른 근무자가 고쳤으면 그 값에서 늘린 만큼·줄인 만큼만 반영한다
+    const cur = Store.find('stock', s.id), base = s.qty;
+    if (!cur) { closeSheet(); refreshAll(); return alert('이미 삭제된 품목입니다.'); }
+    if (val !== base) Store.applyChanges([{ entity: 'stock', entityId: s.id, field: 'qty', newValue: Math.max(0, cur.qty + (val - base)), reason: $('#qr').value.trim() || null }], { worker: W() });
+    closeSheet(); refreshAll();
+  };
 }
 
 /* 수정 흔적: 최근 수정 시각 · 수정자 */
@@ -265,7 +298,7 @@ function renderData() {
     html += rows.map((s) => {
       const tk = Logic.tracked(s), cls = tk && s.qty < s.min ? 'alarm' : tk && s.qty < s.min * 1.2 ? 'warn2' : '';
       const st = !tk ? '' : s.qty < s.min ? '<span class="st d">부족</span>' : s.qty < s.min * 1.2 ? '<span class="st w">주의</span>' : '<span class="st k">정상</span>';
-      return `<div class="rowitem ${cls}"><div class="bodyc"><div class="tit">${esc(s.item)} ${st}</div><div class="sub">${esc(s.location)}${s.note ? ' · ' + esc(s.note) : ''}${stamp(s)}</div></div><div class="qty">${s.qty}${tk ? `<small>/${s.min}</small>` : ''}</div><button class="act" data-qty="${s.id}">수정</button></div>`;
+      return `<div class="rowitem ${cls}"><div class="bodyc"><div class="tit">${esc(s.item)} ${st}</div><div class="sub">${esc(s.location)}${s.note ? ' · ' + esc(s.note) : ''}${stamp(s)}</div></div><div class="qty">${esc(s.qty)}${tk ? `<small>/${esc(s.min)}</small>` : ''}</div><button class="act" data-qty="${esc(s.id)}">수정</button></div>`;
     }).join('') || `<div class="empty">${bldName()}에 등록된 재고가 없습니다.${isAdmin() ? '' : ' 관리 모드에서 추가할 수 있어요.'}</div>`;
   }
   if (state.seg === 'equipment') {
@@ -308,7 +341,7 @@ function renderData() {
   const stt = $('#shortT'); if (stt) stt.onclick = () => { state.shortOnly = !state.shortOnly; renderData(); };
   const ev = $('#eqView'); if (ev) ev.onclick = () => { state.equipView = state.equipView === 'grid' ? 'list' : 'grid'; localStorage.setItem('hos.equipView', state.equipView); renderData(); };
   const ea = $('#eqAdd'); if (ea) ea.onclick = () => reqEdit(equipAddSheet);
-  Photo.bindThumbs(host);
+  Photo.bindThumbs(host); Photo.hydrate(host);
   $$('#dataHost [data-qty]').forEach((b) => b.onclick = () => reqEdit(() => qtySheet(Store.find('stock', b.dataset.qty))));
   $$('#dataHost [data-lost]').forEach((b) => b.onclick = () => reqEdit(() => lostHandover(Store.find('lost', b.dataset.lost))));
   $$('#dataHost [data-eq]').forEach((b) => b.onclick = () => reqEdit(() => equipSheet(Store.find('equipment', b.dataset.eq))));
@@ -318,6 +351,8 @@ function renderData() {
   const sa = $('#stockAdd'); if (sa) sa.onclick = stockAddSheet;
   renderSources();
 }
+/* 반납 기한 — 그날 23:59까지. 밤에 빌리면 자정에 바로 '미반납'이 되므로 빌린 때부터 12시간은 준다 */
+function loanDue() { const end = Store.today() + ' 23:59:00', half = Store.days(0.5); return half > end ? half : end; }
 function equipSheet(e) {
   sheet(`<h3>${esc(e.label)} <span class="meta">· ${esc(eqKindKo(e.kind))}</span></h3>
     <label>배터리</label><select id="eqB">${['ok', 'low', 'bad'].map((v) => `<option value="${v}" ${v === e.battery ? 'selected' : ''}>${BATT_KO[v][0]}</option>`).join('')}</select>
@@ -332,7 +367,7 @@ function equipSheet(e) {
     if (!confirm(`${e.label}을(를) 목록에서 지웁니다. 되돌릴 수 없습니다.`)) return;
     Store.delRow('equipment', e.id, { worker: W(), reason: '장비 삭제' }); closeSheet(); refreshAll();
   };
-  const lo = $('#sheetBody [data-loan]'); if (lo) lo.onclick = () => { Store.applyChanges([{ entity: 'equipment', entityId: e.id, field: 'borrower', newValue: W() || '나', reason: '대여' }, { entity: 'equipment', entityId: e.id, field: 'loanedAt', newValue: Store.now(), reason: '대여' }, { entity: 'equipment', entityId: e.id, field: 'dueAt', newValue: Store.today() + ' 23:59', reason: '대여' }], { worker: W() }); closeSheet(); refreshAll(); };
+  const lo = $('#sheetBody [data-loan]'); if (lo) lo.onclick = () => { Store.applyChanges([{ entity: 'equipment', entityId: e.id, field: 'borrower', newValue: W() || '나', reason: '대여' }, { entity: 'equipment', entityId: e.id, field: 'loanedAt', newValue: Store.now(), reason: '대여' }, { entity: 'equipment', entityId: e.id, field: 'dueAt', newValue: loanDue(), reason: '대여' }], { worker: W() }); closeSheet(); refreshAll(); };
   $('#sheetBody [data-ok]').onclick = () => { const ch = []; if ($('#eqB').value !== e.battery) ch.push({ entity: 'equipment', entityId: e.id, field: 'battery', newValue: $('#eqB').value }); if ($('#eqC').value !== e.condition) ch.push({ entity: 'equipment', entityId: e.id, field: 'condition', newValue: $('#eqC').value }); if ($('#eqN').value !== (e.note || '')) ch.push({ entity: 'equipment', entityId: e.id, field: 'note', newValue: $('#eqN').value }); if (ch.length) Store.applyChanges(ch.map((c) => ({ ...c, reason: '장비 관리' })), { worker: W() }); closeSheet(); refreshAll(); };
 }
 /* 장비 등록 — 무전기는 보통 번호로 여러 대를 한꺼번에 들인다.
@@ -393,7 +428,7 @@ function stockAddSheet() {
     <div class="foot"><button class="btn" data-c>취소</button><button class="btn filled" data-ok>추가</button></div>`);
   $('#strk').onchange = () => $('#minwrap').classList.toggle('hide', !$('#strk').checked);
   $('#sheetBody [data-c]').onclick = closeSheet;
-  $('#sheetBody [data-ok]').onclick = () => { const item = $('#si').value.trim(); if (!item) return alert('품목명을 입력하세요'); Store.addRow('stock', { item, location: $('#sl').value.trim(), category: 'etc', qty: Number($('#sq').value) || 0, min: $('#strk').checked ? Number($('#sm').value) : null, note: '' }, { worker: W() }); closeSheet(); refreshAll(); };
+  $('#sheetBody [data-ok]').onclick = () => { const item = $('#si').value.trim(); if (!item) return alert('품목명을 입력하세요'); Store.addRow('stock', { item, location: $('#sl').value.trim(), category: 'etc', qty: Math.max(0, Math.trunc(Number($('#sq').value) || 0)), min: $('#strk').checked ? Math.max(0, Math.trunc(Number($('#sm').value) || 0)) : null, note: '' }, { worker: W() }); closeSheet(); refreshAll(); };
 }
 function lostAddSheet() {
   sheet(`<h3>습득물 등록 <span class="meta">· ${esc(bldName())}</span></h3>
@@ -433,7 +468,7 @@ function bindSrcAdd() {
 
 /* ── 팀 톡 ── */
 function renderFeed() {
-  const msgs = Store.inBld('messages').slice().sort((a, b) => (a.ts || '').localeCompare(b.ts || ''));
+  const msgs = Store.inBld('messages').slice().reverse().sort((a, b) => (a.ts || '').localeCompare(b.ts || ''));
   const me = W();
   let html = '', lastDay = '';
   msgs.forEach((m) => {
@@ -442,14 +477,13 @@ function renderFeed() {
     const mine = me && m.author === me;
     if (m.type === 'notice') { html += `<div class="tmsg notice"><div class="bub"><svg class="ic sm"><use href="#i-pin"/></svg><div><b>공지</b> · ${esc(m.author)}<div style="margin-top:2px">${esc(m.text)}</div></div></div><div class="time">${esc((m.ts || '').slice(11, 16))}</div></div>`; return; }
     if (m.type === 'done') { html += `<div class="tmsg ${mine ? 'mine' : ''} done"><div class="name">${esc(m.author)}</div><div class="bub"><div class="dh"><svg class="ic sm"><use href="#i-check"/></svg>완료: ${esc(m.text)}</div>${m.meta && m.meta.detail ? `<div class="dd">${esc(m.meta.detail)}</div>` : ''}<div class="dt">${esc((m.meta && m.meta.at) || (m.ts || '').slice(0, 16))}</div></div></div>`; return; }
-    const file = m.fileId ? (db().files.find((f) => f.id === m.fileId)) : null;
-    html += `<div class="tmsg ${mine ? 'mine' : ''}"><div class="name">${esc(m.author)}</div><div class="bub">${m.text ? esc(m.text) : ''}${file ? `<img src="${file.dataUrl}" alt="사진">` : ''}</div><div class="time">${esc((m.ts || '').slice(11, 16))}</div></div>`;
+    html += `<div class="tmsg ${mine ? 'mine' : ''}"><div class="name">${esc(m.author)}</div><div class="bub">${m.text ? esc(m.text) : ''}${m.fileId ? Photo.img(m.fileId) : ''}</div><div class="time">${esc((m.ts || '').slice(11, 16))}</div></div>`;
   });
   $('#feed').innerHTML = html || '<div class="empty">첫 메시지를 남겨보세요.</div>';
   // 톡 사진도 탭하면 전체화면으로 — 습득물·하자·시설과 같은 뷰어를 쓴다
   const imgs = $$('#feed .bub img');
-  const srcs = imgs.map((im) => im.src);
-  imgs.forEach((im, i) => { im.onclick = () => Photo.view(srcs, i); });
+  imgs.forEach((im) => { im.onclick = () => { const on = imgs.filter((x) => x.src); if (im.src) Photo.view(on.map((x) => x.src), on.indexOf(im)); }; });
+  Photo.hydrate($('#feed'));
   $('#feed').scrollTop = $('#feed').scrollHeight;
 }
 $$('#talkTypes button').forEach((b) => b.onclick = () => { state.talkType = b.dataset.t; $$('#talkTypes button').forEach((x) => x.classList.toggle('on', x === b)); $('#talkText').placeholder = b.dataset.t === 'done' ? '완료한 작업 (예: 812호 도어락 교체)' : b.dataset.t === 'notice' ? '공지 내용' : '메시지'; });
@@ -502,7 +536,7 @@ $('#dailyBtn').onclick = () => {
 $('#logToggle').onclick = () => { const c = $('#logToggle').closest('.scard'); c.classList.toggle('open'); if (c.classList.contains('open')) renderLog(); };
 function renderLog() {
   const rows = db().audit.filter((a) => a.bld === Store.bld).slice(0, 60);
-  $('#logOut').innerHTML = rows.map((a) => `<div class="logrow"><span class="t">${esc((a.ts || '').slice(5, 16))}<br>${esc(a.worker || '')}</span><span>${esc(a.entity)} · ${esc(a.field)}: <span style="color:var(--danger);text-decoration:line-through">${esc(String(a.old ?? ''))}</span> → <b>${esc(String(a.new ?? ''))}</b>${a.reason ? ` <span class="meta">· ${esc(a.reason)}</span>` : ''}${a.undone ? ' <span class="st w">취소됨</span>' : ''}</span>${!a.undone && !a.undoOf && a.field !== '(신규)' ? `<button class="undo" data-u="${a.id}"><svg class="ic sm"><use href="#i-undo"/></svg></button>` : ''}</div>`).join('') || '<p class="meta">기록 없음</p>';
+  $('#logOut').innerHTML = rows.map((a) => `<div class="logrow"><span class="t">${esc((a.ts || '').slice(5, 16))}<br>${esc(a.worker || '')}</span><span>${esc(a.entity)} · ${esc(a.field)}: <span style="color:var(--danger);text-decoration:line-through">${esc(String(a.old ?? ''))}</span> → <b>${esc(String(a.new ?? ''))}</b>${a.reason ? ` <span class="meta">· ${esc(a.reason)}</span>` : ''}${a.undone ? ' <span class="st w">취소됨</span>' : ''}</span>${Store.canUndo(a) ? `<button class="undo" data-u="${esc(a.id)}"><svg class="ic sm"><use href="#i-undo"/></svg></button>` : ''}</div>`).join('') || '<p class="meta">기록 없음</p>';
   $$('#logOut [data-u]').forEach((b) => b.onclick = () => reqEdit(() => { try { Store.undo(b.dataset.u, W()); } catch (e) { alert(e.message); } refreshAll(); renderLog(); }));
 }
 function dlCsv(name, rows) { const csv = '﻿' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = name; a.click(); }
@@ -664,8 +698,9 @@ function sealSheet() {
 }
 
 function aiSheet() {
-  const c = AI.cfg || { provider: 'gemini', model: 'gemini-2.5-flash', key: '' };
-  const opts = (p) => AI.MODELS[p].map((m) => `<option value="${m}" ${m === c.model ? 'selected' : ''}>${m}</option>`).join('');
+  const c = AI.cfg || { provider: 'gemini', model: AI.MODELS.gemini[0], key: '' };
+  // 목록에서 빠진 옛 모델을 쓰고 있으면 그것도 보여 준다(저장만 눌러도 모델이 바뀌지 않게)
+  const opts = (p) => [...new Set([...AI.MODELS[p], ...(p === c.provider && c.model ? [c.model] : [])])].map((m) => `<option value="${esc(m)}" ${m === c.model ? 'selected' : ''}>${esc(m)}</option>`).join('');
   sheet(`<h3>AI 연결</h3>
     <p class="meta">키는 <b>이 기기에만</b> 저장되고 선택한 제공사로만 전송됩니다. 연결하면 정해진 문장이 아니어도 자유롭게 묻고 지시할 수 있습니다.</p>
     <label>제공사</label><select id="aip">
@@ -681,7 +716,7 @@ function aiSheet() {
     <div class="foot"><button class="btn" data-off>사용 안 함</button><button class="btn" data-test>연결 테스트</button><button class="btn filled" data-ok>저장</button></div>`);
   $('#aip').onchange = () => {
     const p = $('#aip').value;
-    $('#aim').innerHTML = AI.MODELS[p].map((m) => `<option value="${m}">${m}</option>`).join('');
+    $('#aim').innerHTML = opts(p);
     const links = { gemini: ['https://aistudio.google.com/apikey', '→ 무료 Gemini 키 발급 (Google AI Studio)'], anthropic: ['https://console.anthropic.com/settings/keys', '→ Claude API 키 발급'], openai: ['https://platform.openai.com/api-keys', '→ OpenAI API 키 발급'] }[p];
     const a = $('#aikeylink'); if (a) { a.href = links[0]; a.textContent = links[1]; }
   };
@@ -934,7 +969,7 @@ async function checkUpdate() {
   } catch { alert('업데이트를 확인하지 못했습니다. 네트워크를 확인하세요.\n지금 버전(v' + APP_VERSION + ')으로 계속 쓸 수 있습니다.'); }
 }
 setInterval(async () => { try { const j = await fetchVersion(); if (j.version && j.version !== APP_VERSION) showUpdBar(j); } catch { /* 조용히 넘어간다 — 주기 확인은 실패해도 알리지 않는다 */ } }, 5 * 60 * 1000);
-$('#updGo').onclick = async () => { if ('serviceWorker' in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map((r) => r.update())); } if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } location.reload(); };
+$('#updGo').onclick = async () => { if ('serviceWorker' in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map((r) => r.update())); } if (window.caches) { const ks = (await caches.keys()).filter((k) => k.startsWith('hos-')); await Promise.all(ks.map((k) => caches.delete(k))); } location.reload(); };
 
 /* ── 시작: 연결(팀 코드) → 로그인 → 앱 ── */
 const SPLASH_AT = Date.now();
@@ -949,6 +984,8 @@ function hideSplash() {
   Store.load(); renderBld();
   setMode('ask'); renderCounters(); renderQuick(); refreshHead();
   $('#bldBtn').classList.add('hide'); $('#appTitle').classList.remove('hide'); // 시작 탭이 챗
+  // 저장 공간이 차면 화면 위에 계속 알린다 — 예전에는 조용히 사라졌다
+  Store.onSaveError((m) => { const b = $('#saveBar'); b.classList.toggle('hide', !m); if (m) b.textContent = `${m} ${Store.Sync.cfg ? '팀 서버에는 올라갑니다.' : '앱을 닫으면 사라집니다. 설정에서 팀 서버에 연결해 주세요.'}`; });
   Store.Sync.onStatus(() => refreshHead()); Store.Sync.onChange(() => refreshAll()); Store.Sync.start();
   if (window.Nav) Nav.start();
   hideSplash();

@@ -146,7 +146,22 @@ vivaldi-houseman-os/
 
 ## 6. 현재 상태와 다음 할 일
 
-**상태: 모바일 PWA v0.24.0 — https://tutleblue.github.io/houseman-os/**
+**상태: 모바일 PWA v0.25.0 — https://tutleblue.github.io/houseman-os/**
+
+### v0.25.0 (2026-12-23) — 여러 기기에서 함께 써도 안 꼬이게 · 챗 명령 오류
+- **시험 먼저**: `tools/houseman-sync-test.mjs`(가짜 GitHub 서버 + 기기 2~3대, 35건). 고치기 전 코드에서 28건 실패 → 고친 뒤 35건 통과. `store.js`·`logic.js`를 고치면 반드시 돌린다. 고치기 전 코드로 돌리려면 첫 인자에 그 폴더를 준다.
+- **동기화(`store.js`)**
+  - 삭제: `db.tombs`(e·id·ts, 180일)로 지운 표시를 남겨 다른 기기 사본이 되살아나지 않는다. 지운 뒤에 고친 행은 살린다. 전체 비우기는 `db.cleared[컬렉션]` 시각으로 거른다.
+  - 재고: 서버에 '값'이 아니라 '증감'을 더한다. 기기에만 두는 `db.ops`(번호 n)와 서버의 `stockSeq[기기]`로 두 번 더해지는 것을 막는다(응답이 끊긴 경우도 시험함). `ops`·`opsSent`는 서버로 보내지 않는다(`wire()`).
+  - 새 기기: 시드 행과 처음 만든 객실의 `updatedAt`은 **빈 값**이다(팀 데이터가 항상 이긴다). 새 시드를 넣을 때 날짜를 찍지 말 것. `SEED_VERSION` 14.
+  - 사진: `files/{id}.jpg`로 비공개 저장소에 한 장씩 올리고 db에는 `path`만 남긴다(한 번에 8장). 받은 사진은 Cache Storage `vivaldis-photos`에 둔다(이름을 `hos-`로 시작하게 하면 새 버전 때 지워진다). 화면에서는 `Photo.img(id)` + `Photo.hydrate(host)`. 톡·습득물을 지워도 서버의 사진 파일은 남는다(미구현).
+  - db.json이 1MB를 넘으면 git blob으로 다시 받는다. `pullPush()`는 한 번에 하나만 돈다. 예전 계정 이름으로 저장된 연결 정보는 새 이름으로 고쳐 쓴다.
+  - 저장 공간이 차면 화면 위 `#saveBar`에 알린다(`Store.onSaveError`).
+- **쓰기 검사**: `applyChanges()`는 `checkChanges()`로 모든 값의 형식을 먼저 보고 한 번에 반영한다. 칸을 늘리면 `EDITABLE`과 `CHECK`를 함께 고친다. 되돌리기는 뒤에 값이 또 바뀌었으면 막는다(`canUndo`).
+- **챗(`logic.js`)**: 수량은 단위가 붙은 수를 먼저 읽고 층·호·동·번은 뺀다(`quantities`). 동은 문장에 있으면 그 동, 한 동에만 있으면 그 동, 여러 동이면 되묻고 누를 수 있는 후보를 준다. 미리보기는 `describe()`가 저장된 값으로 그린다(AI 요약은 쓰지 않음). AI 제안은 `checkAI()`를 지나야 하고, 지울 수 있는 것은 톡뿐이다.
+- **서비스 워커**: 실패 응답은 저장하지 않고, 4초 안에 답이 없으면 저장본을 쓴다(그 뒤 30초는 0.2초). 파일은 매번 서버에 바뀌었는지 묻는다(`cache: 'no-cache'` + 넘겨주는 응답의 `cache-control`도 `no-cache`로 — 안 그러면 브라우저가 메모리에서 바로 꺼내 서비스 워커를 거치지 않는다) — GitHub Pages의 10분 캐시 때문에 배포 직후 옛 코드가 섞이던 것을 막는다. `tools/houseman-offline-check.mjs`로 확인.
+- **AI 모델(`ai.js`)**: 2026-12-23 각 회사 공식 문서로 갱신. Gemini 3.5 Flash-Lite(기본)·3.8 Flash, Claude Opus 5.6·Sonnet 5.6·Haiku 5.5, GPT-6 Luna. 끝난 모델이 저장돼 있으면 `MOVED`로 바꿔 읽는다. 실제 키로 부르는 시험은 하지 않았다.
+- 실제 비공개 데이터 사본으로 합치기를 연습했다(메모리에서만, 사라지거나 바뀐 행 0).
 
 ### 소노 공식 앱 분석 · 안내 챗 연동 방안 (2026-10-20, 코드 변경 없음)
 
