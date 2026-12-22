@@ -27,7 +27,8 @@ const DAYS = 10;
 const TTL = 20 * 60 * 1000;
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 let MEM = null;
-let BUSY = null;
+// 진행 중인 불러오기(Promise)를 전역에 두고 요청끼리 나눠 쓰지 말 것 — Workers는 한 요청의 통신을 다른 요청이 기다리지 못해
+// 두 번째 질문부터 운영상황이 빠진 적이 있다(2026-12-22 라이브). 전역에는 다 받은 값(MEM)만 둔다.
 
 // 이름은 첫 줄만, 한글·영문·숫자와 몇 가지 기호만, 길이 제한 — 원본에 무엇이 들어 있든 문장·지시가 되지 못하게
 // 로마 숫자는 보통 숫자로 — 지우면 '테크노Ⅰ·Ⅱ'가 둘 다 '테크노'가 된다
@@ -143,8 +144,7 @@ export async function getStatus(origin, waitUntil) {
       }
     } catch { /* pages.dev에서는 캐시가 없을 수 있다 */ }
   }
-  if (!BUSY) BUSY = load().catch(() => null).finally(() => { BUSY = null; });
-  const body = await BUSY;
+  const body = await load().catch(() => null);
   if (!body) return MEM ? { ...MEM.body, stale: true } : null;
   if (!MEM || MEM.body !== body) {
     MEM = { t: Date.now(), body };

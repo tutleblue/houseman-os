@@ -96,6 +96,7 @@ async function koreanQuery(q, key, models) {
 /* 외국어 답에 한국어 문장이 섞였는지 — 괄호 속 한글(건물 이름 병기)·근거 번호는 빼고 센다 */
 function wrongLang(text) {
   const plain = String(text).replace(/\([^)]*\)|（[^）]*）|\[\d+\]/g, '');
+  if (/[ァ-ヺー][가-힣]|운영상황|현장 사정/.test(plain)) return true;          // 낱말 중간에서 글자가 바뀐 것("オー션월드")·지시문을 그대로 옮긴 것
   const ko = (plain.match(/[가-힣]/g) || []).length;
   const all = (plain.match(/[A-Za-z぀-ヿ一-鿿가-힣]/g) || []).length;
   return ko >= 6 && ko / Math.max(1, all) > 0.2;

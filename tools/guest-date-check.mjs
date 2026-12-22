@@ -50,5 +50,12 @@ for (const day of ['2026-12-22', '2027-01-05', '2027-03-02']) {
 }
 eq('스키 질문', liveKinds('오늘 스키장 몇 시까지 해?'), ['ski']); eq('보드게임', liveKinds('보드게임 있어?'), []); eq('근거로 판단', liveKinds('몇 시까지 해?', [{ id: 'ow-hours' }]), ['ocean']);
 
+{ // 외국어·숫자 날짜
+  const now = { date: '2026-12-22', time: '10:00', weekday: '화' }, d = (q) => dateHints(q, now).map((h) => h.iso);
+  eq('December 25', d('Is the ski slope open on December 25?'), ['2026-12-25']); eq('Dec 25th', d('open Dec 25th'), ['2026-12-25']); eq('25 December', d('on 25 December'), ['2026-12-25']);
+  eq('12月25日', d('12月25日は営業していますか'), ['2026-12-25']); eq('12/25', d('12/25 오션월드'), ['2026-12-25']); eq('1/3은 내년', d('1/3 스키'), ['2027-01-03']);
+  eq('may는 달이 아닐 수 있다', d('may I bring food'), []); eq('숫자만', d('3 people'), []); eq('12월 26일', d('12월 26일 스키'), ['2026-12-26']); eq('2/30 없음', d('2/30'), []);
+}
+
 console.log(bad ? `실패 ${bad} / ${n}` : `통과 ${n}`);
 process.exit(bad ? 1 : 0);
