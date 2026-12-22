@@ -162,6 +162,9 @@ vivaldi-houseman-os/
 - 이 PC에만 있던 v0.20~v0.24와 손님 앱 전체를 브랜치 `backup/2026-12-22`에 올렸다(138개 파일, 새로 받아 해시 대조). 작업 브랜치는 `winter-2026`. 공개하지 않는 문서(`project/SONO_APP.md`, `reports/`, `research_notes/`)는 `.gitignore`로 빼고 비공개 `houseman-os-data`의 `notes/`에 백업했다.
 - 이 저장소에는 git 사용자 이름·메일 설정이 없다. 커밋은 `git -c user.name=tutleblue -c user.email=278587963+tutleblue@users.noreply.github.com commit …`로 한다(개인 메일을 공개 저장소에 남기지 않기).
 
+### 투숙객 안내 앱 guest v2.6.1 (2026-12-22) — 오프라인 화면
+- `?lang=` 같은 주소로 처음 연 뒤 신호가 끊기면 화면이 안 뜨던 문제를 고쳤다(sw.js — 오프라인에서는 첫 화면 `./`를 준다. Cloudflare가 넘겨주는 `index.html`은 저장하지 않는다). 검사: `node tools/guest-offline-check.mjs`.
+
 ### 투숙객 안내 앱 guest v2.6.0 (2026-12-22) — 겨울 첫 화면 · 소노 앱 버튼 · 못 답한 질문 집계
 - **겨울 첫 화면**: `ski` 항목의 `off`(2027-03-01)가 지나지 않았으면 겨울 사진(`img/snow.jpg`)·추천 질문·자주 찾는 안내를 쓰고, 지나면 저절로 평소 화면으로 돌아간다(guest.js `winter()`). 다음 겨울에는 kb.js에서 `off`를 새 마지막 날로 바꾸면 다시 켜진다. 끝난 시설은 묶음 안에서 뒤로 간다.
 - **소노 앱에서 하기**: guest.js `APP_DO` — 안내 글에 '소노 앱에서 할 수 있다'는 공식 근거가 있는 항목 9개에만 버튼. 앱 안 화면으로 가는 공식 주소는 없어 스토어 화면(기기에 따라 Play / App Store)을 연다. 비품 요청·문 열기는 공식 근거가 없어 넣지 않았다.

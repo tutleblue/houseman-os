@@ -44,6 +44,7 @@ tools/guest-audit.js  ← 손님 앱 유출 검사. guest/kb.js를 고치면 반
     내 위치는 기기 안에서만 쓴다(서버로 보내지 말 것). 핀 좌표는 tools/guest-crawl/georef.cjs로 재생성.
   ※ 손님 운영상황: functions/_lib/status.js가 소노 공식 운영상황(오션월드·스키)을 중계하고 챗·화면 카드가 함께 쓴다. 못 받으면 카드를 숨긴다(지난 시간을 오늘 것처럼 보이지 말 것).
     철이 끝난 시설은 kb.js 항목에 off: '마지막 운영일'. 날짜 처리를 고치면 node tools/guest-date-check.mjs.
+  ※ 손님 sw.js를 고치면 node tools/guest-offline-check.mjs. ASSETS에 index.html을 넣지 말 것(Cloudflare가 /로 넘겨서 오프라인 화면이 깨진다).
   ※ 손님 겨울 화면: guest.js `winter()`는 kb `ski`의 off(마지막 운영일)로 정한다 — 날짜를 코드에 따로 박지 말 것. 새 시즌에는 kb의 off만 바꾼다.
   ※ 손님 '소노 앱에서 하기'(guest.js `APP_DO`): 공식 글에 앱으로 된다고 적힌 일만. 앱 안 화면 링크·공식 로고 금지, 주소는 `APP_STORE` 두 개뿐.
   ※ 손님 못 답한 질문 집계(functions/_lib/miss.js, D1 vivaldis-guest-miss): 주제·날짜·언어·횟수만. 질문 글·IP·동·타입을 저장하지 말 것. 주제를 고치면 node tools/guest-miss-check.mjs.

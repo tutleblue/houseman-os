@@ -1,7 +1,7 @@
 /* 투숙객 안내 SW — 하우스맨 앱(../sw.js)과 캐시를 나눈다. 네트워크 우선 + 오프라인 폴백.
    scope가 이 폴더라서 이 폴더의 페이지는 하우스맨 SW가 아니라 이 SW가 맡는다. */
-const CACHE = 'guest-v2.6.0';
-const ASSETS = ['./', 'index.html', 'guest.css', 'guest.js', 'search.js', 'i18n.js', 'map.js', 'b1map.js', 'places.js', 'stay.js', 'kb.js', 'vendor/leaflet.min.js', 'vendor/leaflet.min.css', 'manifest.webmanifest', 'img/hero.jpg', 'img/snow.jpg', 'icon-192.png'];
+const CACHE = 'guest-v2.6.1';
+const ASSETS = ['./', 'guest.css', 'guest.js', 'search.js', 'i18n.js', 'map.js', 'b1map.js', 'places.js', 'stay.js', 'kb.js', 'vendor/leaflet.min.js', 'vendor/leaflet.min.css', 'manifest.webmanifest', 'img/hero.jpg', 'img/snow.jpg', 'icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -19,6 +19,8 @@ self.addEventListener('fetch', (e) => {
     fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return res;
-    }).catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))
+    // 오프라인: 주소의 ?lang= 등은 무시하고 찾고, 화면 요청이면 첫 화면('./')을 준다.
+    // index.html을 저장해 쓰면 안 된다 — Cloudflare가 index.html을 /로 넘겨서(308) 저장본을 크롬이 거부하고 화면이 안 떴다(2026-12-22 확인)
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || (e.request.mode === 'navigate' ? caches.match('./') : Response.error())))
   );
 });
