@@ -174,9 +174,12 @@ const GuestSearch = (() => {
   function entryText(e, day) {
     const d = day || KB.today();
     const L = [`제목: ${e.t}`, `분류: ${(KB.CAT_OF[e.cat] || {}).name || ''}`, `요약: ${e.a}`];
+    // 운영 기간이 끝난 시설 — 자료의 요금·시간을 지금 값으로 말하지 않게 맨 앞에 밝힌다
+    if (KB.ended(e, d)) L.splice(1, 0, `운영 상태: ${Number(e.off.slice(5, 7))}월 ${Number(e.off.slice(8, 10))}일로 운영이 끝났다. 지금은 운영 기간이 아니다. 아래 시간·요금은 지난 운영 기준이고 다음 운영일은 안내에 없다.`);
     if (e.season) {
       const cur = e.season.find((s) => d >= s.from && d <= s.to);
       const next = e.season.find((s) => d < s.from);
+      if (!cur && !next) L.push('(안내에 있는 시즌이 모두 끝나 이 날짜의 요금은 확인되지 않았다)');
       const curTag = d === KB.today() ? ' (오늘 적용)' : ` (${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} 적용)`;   // 질문 날짜 기준이면 그 날짜로 표시
       for (const s of [cur, next].filter(Boolean)) {
         L.push(`[${s.label}]${s === cur ? curTag : ' (다음 시즌)'}`);

@@ -34,6 +34,7 @@ tools/guest-crawl/pages*.jsonl
 # 손님 앱 번역 중간 산출물 (source.json과 docs/guest/i18n/*.json만 남긴다)
 tools/guest-i18n/chunks/
 tools/guest-i18n/out/
+tools/guest-i18n/todo.json
 
 # 공개하지 않는 조사 문서 — 정본은 이 PC, 백업은 비공개 저장소 houseman-os-data의 notes/
 project/SONO_APP.md

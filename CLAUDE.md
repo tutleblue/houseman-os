@@ -42,8 +42,10 @@ tools/guest-audit.js  ← 손님 앱 유출 검사. guest/kb.js를 고치면 반
     guest/ 폴더는 자기완결이어야 한다 — 상위 폴더(../) 파일을 참조하지 말 것.
   ※ 손님 지도: Leaflet은 guest/vendor/에 직접 둔다(CDN 금지). 타일은 OSM만 — 다른 타일 서버를 쓰면 CSP(index.html meta + _headers)도 같이 고칠 것.
     내 위치는 기기 안에서만 쓴다(서버로 보내지 말 것). 핀 좌표는 tools/guest-crawl/georef.cjs로 재생성.
+  ※ 손님 운영상황: functions/_lib/status.js가 소노 공식 운영상황(오션월드·스키)을 중계하고 챗·화면 카드가 함께 쓴다. 못 받으면 카드를 숨긴다(지난 시간을 오늘 것처럼 보이지 말 것).
+    철이 끝난 시설은 kb.js 항목에 off: '마지막 운영일'. 날짜 처리를 고치면 node tools/guest-date-check.mjs.
   ※ 손님 분실물: functions/api/lost.js가 공식 분실물 센터 공개 API를 중계한다. 허용 목록에 있는 칸만 옮길 것(원본에는 내보내면 안 되는 칸이 섞여 있다).
-  ※ 손님 다국어(ko·en·ja·zh): 화면 문구는 T('한국어 원문')로 감싼다(상수는 _T로 표시). kb.js를 고치면 node tools/guest-i18n/extract.cjs → 번역(tools/guest-i18n/TRANSLATE.md 규칙) → merge.cjs → check.cjs(숫자 보존 검사) 순서. 지문이 다른 항목은 앱이 한국어로 보여 준다.
+  ※ 손님 다국어(ko·en·ja·zh): 화면 문구는 T('한국어 원문')로 감싼다(상수는 _T로 표시). kb.js를 고치면 node tools/guest-i18n/extract.cjs → stale.cjs(바뀐 것만 todo.json으로) → 번역(tools/guest-i18n/TRANSLATE.md 규칙)을 out/{lang}/stale.json에 → merge-stale.cjs en ja zh → check.cjs(숫자 보존 검사) 순서. merge.cjs는 낡은 번역을 새것처럼 만드니 쓰지 말 것. 지문이 다른 항목은 앱이 한국어로 보여 준다.
   ※ 손님 내 객실 맞춤(guest/stay.js): kb.js 줄을 가리키기만 한다(새 사실 금지). kb.js를 고치면 node tools/guest-stay-check.cjs.
     예외는 호수 분류표 CARD 하나(하우스맨 업무 카드의 호수→타입·층별 취사 규칙, 사용자 공개 허락 2026-09-30) — 같은 카드의 도어락·내부 번호·직원 정보는 절대 옮기지 않는다.
     동·호수는 기기 localStorage에만(URL 금지), 서버엔 동·타입·층만(호수 금지) — 서버는 Stay.norm 허용 목록 값만 받는다.

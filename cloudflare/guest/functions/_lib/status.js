@@ -9,14 +9,12 @@
    - 공식 화면과 같은 모양으로만 묻는다: 한 번에 한 달 안 최대 10일. 다른 범위는 시험하지 않았다(추측 호출 금지).
    - 허용 목록 칸만 옮긴다. 나머지 칸은 버리고, 이름은 글자 종류·길이를 잘라 지시문이 될 수 없게 한다
      (챗 프롬프트에 들어간다). HTML 메모는 앱 표시용으로만 내고 챗 문장에는 넣지 않는다.
-   - 스키는 2026-10-21 현재 '준비중'(응답 body가 null)이라 칸 이름은 공식 화면 코드 기준이다 → 시즌 첫날 실제 응답과 대조할 것.
+   - 스키 칸 이름은 2026-12-22 실제 응답과 대조했다(구역 = 주간·야간·심야, 슬로프마다 같은 순서의 openCd). 시즌 전에는 body가 null → '준비중'.
    - 원본 부하: 격리 공간 메모리 + Cache API 20분, 동시에 몰린 요청은 한 번만 원본에 간다. 날짜가 바뀌면 새로 받는다.
 
-   챗 연결(설계 — chat.js·prompt.js는 아직 고치지 않았다):
-     chat.js  질문이 오션월드·스키 쪽이면(근거 cat 'ocean'·'snow' 또는 운영·휴장 낱말) getStatus(self, waitUntil)를 2.5초까지만 기다려
-              liveLines(st, now, dateHints(q, now).map(h => h.iso))를 받아 userMessage(..., live)로 넘긴다. 늦거나 실패하면 빈 문자열.
-     prompt.js userMessage가 <자료> 밖에 "공식 운영상황(서버가 가져온 값)" 단락으로 붙이고, 근거 규칙에
-              "그날 운영시간·운영 여부는 이 단락이 <자료>보다 우선, 근거 번호 대신 '공식 운영상황 기준'이라고 밝힌다"를 더한다. */
+   챗 연결: chat.js가 liveKinds(질문, 근거)로 오션월드·스키 질문인지 보고 getStatus를 2.5초까지만 기다린 뒤
+     liveLines를 userMessage({ live })로 넘긴다. 늦거나 실패하면 빈 문자열 → 예전처럼 <자료>만으로 답한다.
+     prompt.js 근거 규칙 7이 "그날 운영시간·운영 여부는 <공식 운영상황>이 <자료>보다 우선"을 정한다. */
 
 const API = 'https://www.sonohotelsresorts.com/api/hms/user/management/';
 const COMMON = 'lang=ko&deviceType=MO&mobileAppYn=N';                       // 공식 화면이 붙이는 값 그대로
@@ -32,7 +30,9 @@ let MEM = null;
 let BUSY = null;
 
 // 이름은 첫 줄만, 한글·영문·숫자와 몇 가지 기호만, 길이 제한 — 원본에 무엇이 들어 있든 문장·지시가 되지 못하게
-const name = (s, max = 24) => String(s ?? '').split(/[\r\n]/)[0].replace(/[^가-힣ㄱ-ㅎA-Za-z0-9 &()·.,~/+-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// 로마 숫자는 보통 숫자로 — 지우면 '테크노Ⅰ·Ⅱ'가 둘 다 '테크노'가 된다
+const ROMAN = { 'Ⅰ': ' 1', 'Ⅱ': ' 2', 'Ⅲ': ' 3', 'Ⅳ': ' 4', 'Ⅴ': ' 5' };
+const name = (s, max = 24) => String(s ?? '').split(/[\r\n]/)[0].replace(/[Ⅰ-Ⅴ]/g, (c) => ROMAN[c]).replace(/[^가-힣ㄱ-ㅎA-Za-z0-9 &()·.,~/+-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 // 메모(HTML)는 태그를 벗기고 전화번호 모양은 가린다 — 앱 표시용
 function memo(s, max) {
   return String(s ?? '')
@@ -160,8 +160,9 @@ export async function getStatus(origin, waitUntil) {
 
 /* 챗 프롬프트에 넣을 고정 문장 — 서버가 원본 값으로만 만든다(손님이 친 글자는 섞이지 않는다).
    now: prompt.js seoulNow(), dates: 질문 속 날짜(dateHints의 iso). 오늘·내일 + 질문 날짜 중 원본에 있는 날만, 최대 4일.
-   원본에 그날이 없으면 그 날짜는 말하지 않는다(모델이 <자료>로 답하게). 아무것도 없으면 빈 문자열. */
-export function liveLines(st, now, dates = []) {
+   원본에 그날이 없으면 그 날짜는 말하지 않는다(모델이 <자료>로 답하게). 아무것도 없으면 빈 문자열.
+   kinds: 'ocean'·'ski' 중 질문과 맞는 것만 — 스키 질문에 오션월드 시간이 섞이지 않게. */
+export function liveLines(st, now, dates = [], kinds = ['ocean', 'ski']) {
   if (!st || !now || !/^\d{4}-\d{2}-\d{2}$/.test(now.date)) return '';
   const base = Date.parse(now.date + 'T00:00:00Z');
   const isoOf = (t) => new Date(t).toISOString().slice(0, 10);
@@ -178,20 +179,44 @@ export function liveLines(st, now, dates = []) {
   const checked = st.at ? new Date(Date.parse(st.at) + 9 * 3600e3).toISOString().slice(11, 16) : '';
   const head = (what) => `${what} 공식 운영상황(소노 홈페이지, ${checked} 확인${st.stale ? ' · 최신 값을 못 받아 지난 값' : ''})`;
   const out = [];
-  const facility = (f, what, detailKey, detailWord, label) => {
-    if (!f) return;
+  const facility = (kind, f, what, detailKey, detailWord, label) => {
+    if (!f || !kinds.includes(kind)) return;
     if (!f.ready) { out.push(`${head(what)}: 준비중(운영 일정이 아직 올라오지 않음)`); return; }
     const lines = [];
     for (const d of want) {
       const x = f.days.find((y) => y.date === d);
       if (!x) continue;
       const items = (f[detailKey] || {})[d] || [];
-      const g = items.length ? group(items, label) : '';
+      const g = items.length ? group(items, (it) => label(it, x)) : '';
       lines.push(`- ${md(d)}: ${x.zones.map((z) => `${z.name} ${time(z)}`).join(', ') || '운영시간 정보 없음'}${g ? ` | ${detailWord} ${g}` : ''}`);
     }
+    // 원본은 지난 날짜를 빼고 준다 → 자정이 지나면 어젯밤에 시작한 심야 스키는 알 수 없다
+    if (lines.length && kind === 'ski' && now.time < '06:00') lines.push('- 지금은 자정이 지난 시각이다. 어젯밤에 시작한 심야 운영이 지금도 이어지는지는 이 값에 없으니, 물으면 모른다고 하고 공식 운영상황 페이지나 스키장에 확인하라고 안내한다');
     if (lines.length) out.push(`${head(what)}\n${lines.join('\n')}`);
   };
-  facility(st.ocean, '오션월드', 'attractions', '어트랙션', (a) => a.state);
-  facility(st.ski, '스키&보드', 'slopes', '슬로프', (c) => c.states.map((s) => s.state).filter(Boolean).join('·') || (c.open ? '운영' : ''));
+  facility('ocean', st.ocean, '오션월드', 'attractions', '어트랙션', (a) => a.state);
+  facility('ski', st.ski, '스키&보드', 'slopes', '슬로프', slopeWhen);
   return out.join('\n');
+}
+
+/* 슬로프가 언제 여는지 — "주간·야간 운영" / "운휴". 시간대 순서는 그날 구역(주간·야간·심야)과 같다 */
+export function slopeWhen(c, day) {
+  const on = c.states.map((s, i) => (s.code && s.code !== 'CLOSE' ? i : -1)).filter((i) => i >= 0);
+  if (!on.length) return c.open ? '운영' : '운휴';
+  const zs = day && day.zones.length === c.states.length ? day.zones.map((z) => z.name) : null;
+  return zs ? `${on.map((i) => zs[i]).join('·')} 운영` : '운영';
+}
+
+/* 질문이 어느 시설 운영상황을 묻는지 — 질문 낱말이 먼저, 없으면 첫 근거의 분류. 스노위랜드·곤돌라·루지는 이 중계에 없다 */
+const ASK_SKI = /스키|슬로프|리프트|보드\s?(타|장|탈)|스노보드|스노우보드|심야\s?(스키|보드|운영)|\bski|slope|snowboard|lift (ticket|pass)|スキー|スノーボード|ゲレンデ|リフト|滑雪|滑雪场|雪道|缆车票/i;
+const ASK_OCEAN = /오션\s?월드|워터\s?파크|실내존|야외존|파도풀|유수풀|\bocean ?world|water ?park|オーシャンワールド|ウォーターパーク|プール|海洋世界|水上乐园/i;
+export function liveKinds(q, sources = []) {
+  const out = [];
+  if (ASK_SKI.test(q)) out.push('ski');
+  if (ASK_OCEAN.test(q)) out.push('ocean');
+  if (!out.length && sources[0]) {
+    if (/^ski($|-)/.test(sources[0].id)) out.push('ski');
+    else if (/^ow-/.test(sources[0].id)) out.push('ocean');
+  }
+  return out;
 }

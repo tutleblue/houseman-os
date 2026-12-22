@@ -151,6 +151,16 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .notice-b { width: 100%; display: flex; align-items: center; gap: 12px; padding: 15px 16px; text-align: left;
   border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--head); }
 .notice-b b { flex: 1; font-weight: 500; font-size: 15px; }
+.notice-b + .notice-b { margin-top: 8px; }
+.live-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.live-t span { font-size: 13px; line-height: 1.45; color: var(--sub); font-variant-numeric: tabular-nums; }
+.live-slot:empty { display: none; }
+.where.live { margin: 0 0 24px; }
+.live .kv { margin-bottom: 8px; }
+.live .kv.meta .kv-r { grid-template-columns: 7em 1fr; }
+.live-n { margin: 0 0 4px; font-size: 12.5px; line-height: 1.5; color: var(--mute); }
+.live-n a { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+.ended { margin: 0 0 14px; padding: 12px 14px; border-radius: 4px; background: var(--hl); color: var(--head); font-size: 14.5px; line-height: 1.55; font-weight: 500; }
 .notice-k { height: 24px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 30px; background: var(--gold); color: var(--on-dark); font-size: 12px; white-space: nowrap; }
 
 /* 공식홈의 섹션 머리 — 영문 제목(Lato) + 한국어 설명 + READ MORE */

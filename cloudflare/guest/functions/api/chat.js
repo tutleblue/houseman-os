@@ -6,18 +6,21 @@
    - 수요 폭주(503)·한도(429)·지연이 잦아서 모델을 순서대로 바꿔 가며 시도한다.
 
    응답(application/x-ndjson, 한 줄에 하나):
-     {"type":"meta","sources":[{"n":1,"id":"ow-fee","t":"오션월드 입장 요금"}],"model":"..."}
+     {"type":"meta","sources":[{"n":1,"id":"ow-fee","t":"오션월드 입장 요금"}],"live":["ski"],"day":"2026-12-22","model":"..."}
+     (live: 답에 공식 운영상황을 함께 넘긴 시설 — 앱이 답 아래에 같은 값의 카드를 붙인다)
      {"type":"delta","t":"오늘은 ..."}   (여러 번)
      {"type":"done"}  또는  {"type":"error","code":"..."} */
 
 import { KB, Search, Stay } from '../_lib/kb.js';
 import { systemPrompt, userMessage, seoulNow, dateHints, answerLanguage } from '../_lib/prompt.js';
+import { getStatus, liveKinds, liveLines } from '../_lib/status.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 // 사용자 결정(2026-09-30): lite 모델만 — flash-latest(3.5 Flash)는 단가가 약 4.5배. 실제 값은 wrangler.toml [vars] GEMINI_MODELS와 같게 둔다
 const DEFAULT_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite';
 const MAX_Q = 300;
 const MAX_HISTORY = 3;
+const LIVE_WAIT = 2500;      // 공식 운영상황은 이만큼만 기다린다 — 원본이 느려도 답이 늦어지지 않게(받아 둔 값은 다음 질문이 쓴다)
 
 /* 남용 방지 — 격리 공간(isolate)마다 따로 세는 최선의 제한이다. 진짜 상한은 Google 쪽 할당량으로 건다. */
 const hits = new Map();
@@ -137,12 +140,25 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const mineStay = stay && !Stay.namesOther(q, stay) ? { desc: Stay.describe(stay), notes: Stay.notes(stay, sources) } : '';
   const lang = answerLanguage(q);
 
+  // 스키·오션월드 질문이면 공식 운영상황(오늘·내일·질문 속 날짜)을 함께 넘긴다. 늦거나 실패하면 자료만으로 답한다
+  const hints = dateHints(q, now);
+  const kinds = liveKinds(sq, sources);
+  let live = '', liveDay = '';
+  if (kinds.length) {
+    const job = getStatus(self, waitUntil).catch(() => null);
+    if (waitUntil) waitUntil(job);
+    const st = await Promise.race([job, new Promise((r) => setTimeout(() => r(null), LIVE_WAIT))]);
+    const days = [...new Set(hints.map((h) => h.iso))];
+    live = st && st.day === now.date ? liveLines(st, now, days, kinds) : '';      // 어제 받은 값은 쓰지 않는다
+    if (live) liveDay = days.length === 1 ? days[0] : now.date;
+  }
+
   const contents = [];
   for (const h of history) {
     contents.push({ role: 'user', parts: [{ text: h.q }] });
     contents.push({ role: 'model', parts: [{ text: h.a }] });
   }
-  contents.push({ role: 'user', parts: [{ text: userMessage(sources, q, Search.entryText, now.date, dateHints(q, now), mineStay) }] });   // 질문 속 날짜는 서버가 푼다
+  contents.push({ role: 'user', parts: [{ text: userMessage(sources, q, Search.entryText, now.date, hints, mineStay, { live, collectedAt: KB.AT }) }] });   // 질문 속 날짜는 서버가 푼다
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt(now, KB.AT, lang) }] },
     contents,
@@ -208,7 +224,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
 
   const pump = (async () => {
     try {
-      await send({ type: 'meta', model: models[first.i], sources: sources.map((e, i) => ({ n: i + 1, id: e.id, t: e.t })) });
+      await send({ type: 'meta', model: models[first.i], sources: sources.map((e, i) => ({ n: i + 1, id: e.id, t: e.t })), ...(live ? { live: kinds, day: liveDay } : {}) });
       let cur = first, langRetry = 0;
       while (cur) {
         const { text, finish } = await relay(cur.c);

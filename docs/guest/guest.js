@@ -119,16 +119,20 @@ const Guest = (() => {
     if (ph) { ph.appendChild(el('span', 'pill', catName)); box.appendChild(ph); }
     else box.appendChild(el('p', 'kicker', catName));
     box.append(el('h2', 'ans-t', e.t), el('p', 'lead', e.a));
+    if (KB.ended(o)) box.querySelector('.lead').before(endedNote(o));
+    if (LIVE_OF[o.id]) box.appendChild(liveSlot([LIVE_OF[o.id]], { detail: true }));
     if (e.times) box.appendChild(times(e.times));
     if (e.season) {
       const day = KB.today();
-      const cur = e.season.find((s) => day >= s.from && day <= s.to) || e.season.find((s) => day < s.from) || e.season[0];
-      const s = el('div', 'season');
-      const h = el('div', 'season-h', cur.label);
-      if (day >= cur.from && day <= cur.to) h.appendChild(el('span', 'tag', T('오늘 적용')));
-      else if (day < cur.from) h.appendChild(el('span', 'tag soft', T('다음 시즌')));
-      s.append(h, kv(cur.rows, toks));
-      box.appendChild(s);
+      const cur = e.season.find((s) => day >= s.from && day <= s.to) || e.season.find((s) => day < s.from);
+      if (cur) {
+        const s = el('div', 'season');
+        const h = el('div', 'season-h', cur.label);
+        if (day >= cur.from) h.appendChild(el('span', 'tag', T('오늘 적용')));
+        else h.appendChild(el('span', 'tag soft', T('다음 시즌')));
+        s.append(h, kv(cur.rows, toks));
+        box.appendChild(s);
+      } else box.appendChild(el('p', 'ended', T('안내에 있는 시즌이 모두 끝났어요. 새 시즌 요금은 공식 홈페이지나 예약센터에서 확인해 주세요.')));
       const rest = e.season.filter((x) => x !== cur && x.to >= day);
       if (rest.length) {
         const d = el('details', 'more');
@@ -364,7 +368,7 @@ const Guest = (() => {
     art.appendChild(box);
     append(art);
 
-    let raw = '', srcs = [], ok = false;
+    let raw = '', srcs = [], ok = false, liveOf = [], liveDay = '';
     const ctl = new AbortController();
     const kill = setTimeout(() => ctl.abort(), 30000);
     try {
@@ -388,7 +392,7 @@ const Guest = (() => {
           const line = buf.slice(0, i); buf = buf.slice(i + 1);
           if (!line.trim()) continue;
           const m = JSON.parse(line);
-          if (m.type === 'meta') srcs = m.sources || [];
+          if (m.type === 'meta') { srcs = m.sources || []; liveOf = Array.isArray(m.live) ? m.live : []; liveDay = m.day || ''; }
           else if (m.type === 'delta') { raw += m.t; wait.remove(); paint(body, raw, srcs); }
           else if (m.type === 'reset') { raw = ''; body.replaceChildren(); if (!wait.isConnected) box.insertBefore(wait, body); }   // 서버가 잘린 답을 버리고 다른 모델로 다시 쓴다
           else if (m.type === 'done') ok = true;
@@ -415,6 +419,7 @@ const Guest = (() => {
     const where = [];
     for (const s of used.slice(0, 2)) for (const p of placesOf(KB.get(s.id))) if (!where.some((q) => q.n === p.n && q.d === p.d)) where.push(p);
     const usedE = used.map((s) => KB.get(s.id)).filter(Boolean);
+    if (liveOf.length) box.appendChild(liveSlot(liveOf, { day: liveDay }));   // 스키·오션월드 — 서버가 답에 쓴 공식 운영상황
     const next = nextRides(usedE); if (next) box.appendChild(next);          // 버스 — 지금 기준 다음 차
     if (where.length) box.appendChild(placeBlock(where));
     const acts = actionsOf(usedE); if (acts) box.appendChild(acts);          // 예약·안내 링크, 전화
@@ -534,6 +539,105 @@ const Guest = (() => {
     }
     if (tels.length) box.appendChild(calls(tels));
     return box;
+  }
+  /* ───────── 공식 운영상황 ─────────
+     오션월드·스키장의 그날 운영시간·슬로프·어트랙션. 서버(functions/_lib/status.js)가 소노 공식 값을 옮긴다.
+     못 받거나(오프라인·GitHub Pages) 받은 날짜가 오늘이 아니면 아무것도 그리지 않는다 — 지난 시간을 오늘 것처럼 보이지 않게. */
+  const LIVE = { data: null, at: 0, loading: null, off: false };
+  const LIVE_OF = { ski: 'ski', 'ski-slopes': 'ski', 'ow-hours': 'ocean', 'ow-attractions': 'ocean' };
+  const LIVE_NAME = { ski: _T('스키장'), ocean: _T('오션월드') }, LIVE_ENTRY = { ski: 'ski', ocean: 'ow-hours' };
+  // 공식 값에 나오는 이름 — 번역 사전에 넣기 위한 목록(여기 없는 새 이름은 원문 그대로 보인다)
+  const LIVE_WORDS = [_T('주간'), _T('야간'), _T('심야'), _T('실내존'), _T('야외존'), _T('블루스'), _T('발라드'), _T('재즈'), _T('클래식'), _T('레게'), _T('힙합 1'), _T('힙합 2'), _T('펑키'), _T('테크노 1'), _T('테크노 2'), _T('락'),
+    _T('파도풀'), _T('워터플랙스'), _T('실내 슬라이드'), _T('실내 유수풀'), _T('키즈풀'), _T('아쿠아풀'), _T('타워풀'), _T('실외 유수풀'), _T('파라오스파'), _T('야외 노천탕'), _T('텀블 웨이브 슬라이드')];
+  void LIVE_WORDS;
+  const liveNow = () => (LIVE.data && LIVE.data.day === kstDay(Date.now()) ? LIVE.data : null);
+  async function liveLoad() {
+    if (liveNow() && Date.now() - LIVE.at < 10 * 60e3) return LIVE.data;
+    if (LIVE.off) return null;
+    if (!LIVE.loading) LIVE.loading = (async () => {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+      try {
+        const r = await fetch('api/status', { signal: ctl.signal, headers: { accept: 'application/json' } });
+        if (r.status === 404 || r.status === 405) LIVE.off = true;           // 서버 함수가 없는 곳(GitHub Pages)
+        const j = r.ok ? await r.json() : null;
+        if (j && j.day && !j.stale) { LIVE.data = j; LIVE.at = Date.now(); }
+      } catch { /* 카드를 안 그리면 된다 */ } finally { clearTimeout(tm); LIVE.loading = null; }
+      return liveNow();
+    })();
+    return LIVE.loading;
+  }
+  const liveTime = (z) => `${z.fromNext ? T('다음 날') + ' ' : ''}${z.from}~${z.toNext ? T('다음 날') + ' ' : ''}${z.to}`;
+  const liveEnd = (d, z) => Date.parse(`${d.date}T${z.to || '00:00'}:00+09:00`) + (z.toNext ? 86400e3 : 0);
+  /* 보여 줄 날: 질문한 날(day) → 오늘 → 오늘 운영이 다 끝났으면 다음 날 */
+  function livePick(f, day) {
+    const today = kstDay(Date.now());
+    if (day && day !== today) return f.days.find((d) => d.date === day) || null;
+    const i = f.days.findIndex((d) => d.date === today); if (i < 0) return null;
+    const t = f.days[i], on = t.zones.filter((z) => z.open);
+    return on.length && !day && on.every((z) => liveEnd(t, z) <= Date.now()) && f.days[i + 1] ? f.days[i + 1] : t;
+  }
+  function liveDayName(iso) {
+    const today = kstDay(Date.now()), next = kstDay(Date.now() + 86400e3);
+    const d = new Date(iso + 'T00:00:00').toLocaleDateString(I.locale, { month: 'numeric', day: 'numeric', weekday: 'short' });
+    return iso === today ? T('오늘 {d}', { d }) : iso === next ? T('내일 {d}', { d }) : d;
+  }
+  // 한 시설 카드. detail: 슬로프·어트랙션까지(시설 안내 카드에서)
+  function liveCard(kind, { day, detail } = {}) {
+    const st = liveNow(), f = st && st[kind]; if (!f || !f.ready) return null;
+    const d = livePick(f, day); if (!d || !d.zones.length) return null;
+    const box = el('div', 'where live');
+    box.appendChild(el('p', 'where-h', T('{f} 운영상황 · {d}', { f: T(LIVE_NAME[kind]), d: liveDayName(d.date) })));
+    const rows = d.zones.map((z) => [T(z.name), z.open ? liveTime(z) : T('운영 안 함')]);
+    const items = ((kind === 'ski' ? f.slopes : f.attractions) || {})[d.date] || [];
+    if (detail && items.length) {
+      const names = (l) => l.map((x) => T(x.name)).join(', ');
+      if (kind === 'ski') {
+        const by = new Map();                                               // 같은 슬로프를 여는 시간대끼리 묶는다(주간·야간)
+        d.zones.forEach((z, i) => {
+          const on = z.open ? names(items.filter((x) => x.states[i] && x.states[i].code && x.states[i].code !== 'CLOSE')) : '';
+          if (on) by.set(on, [...(by.get(on) || []), T(z.name)]);
+        });
+        for (const [on, zs] of by) rows.push([T('{z} 슬로프', { z: zs.join('·') }), on]);
+      } else rows.push([T('여는 곳'), names(items.filter((x) => x.open !== false))]);
+      const off = items.filter((x) => x.open === false); if (off.length) rows.push([T('쉬는 곳'), names(off)]);
+    }
+    const m = kv(rows); m.classList.add('meta'); box.appendChild(m);
+    if (d.note) box.appendChild(el('p', 'live-n', d.note));
+    const at = new Date(st.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+    const p = el('p', 'live-n', T('소노 공식 운영상황 · {t} 확인. 날씨에 따라 바뀔 수 있어요.', { t: at }) + ' ');
+    if (kind === 'ski' && Number(new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 13)) < 6) p.append(T('어젯밤에 시작한 심야 운영은 공식 페이지에서 확인해 주세요.') + ' ');
+    if (LINK_OK.test(f.page || '')) { const a = el('a', null, T('공식 페이지')); a.href = f.page; a.target = '_blank'; a.rel = 'noopener noreferrer'; p.appendChild(a); }
+    box.appendChild(p);
+    return box;
+  }
+  // 받아 오는 동안 자리만 잡아 두는 빈 칸 — 못 받으면 끝까지 빈 채로 숨는다
+  function liveSlot(kinds, opt) {
+    const slot = el('div', 'live-slot');
+    const fill = () => { const cs = kinds.map((k) => liveCard(k, opt)).filter(Boolean); slot.replaceChildren(...cs); };
+    if (liveNow()) fill();
+    liveLoad().then(fill);
+    return slot;
+  }
+  // 첫 화면 한 줄 요약 — 누르면 그 시설 안내
+  async function liveHome(host) {
+    if (!(await liveLoad())) return;
+    const st = liveNow(); if (!st) return;
+    const rows = [];
+    for (const kind of ['ski', 'ocean']) {
+      const f = st[kind], d = f && f.ready ? livePick(f) : null; if (!d || !d.zones.length) continue;
+      const on = d.zones.filter((z) => z.open);
+      const b = el('button', 'notice-b live-b'); b.type = 'button';
+      const tx = el('span', 'live-t');
+      tx.append(el('b', null, T(LIVE_NAME[kind])), el('span', null, on.length ? on.map((z) => `${T(z.name)} ${liveTime(z)}`).join(' · ') : T('운영 안 함')));
+      b.append(el('span', 'notice-k', d.date === st.day ? T('오늘') : T('내일')), tx, icon('i-chev', 'ic sm'));
+      b.addEventListener('click', () => goTo(LIVE_ENTRY[kind]));
+      rows.push(b);
+    }
+    if (rows.length) { host.prepend(...rows); host.hidden = false; }
+  }
+  function endedNote(o) {
+    const d = new Date(o.off + 'T00:00:00').toLocaleDateString(I.locale, { month: 'long', day: 'numeric' });
+    return el('p', 'ended', T('지금은 운영 기간이 아니에요. {d}까지 운영했고, 아래 시간·요금은 그때 기준입니다.', { d }));
   }
   /* 버스 시간표가 근거면 노선마다 지금 이후 두 대를 보여 준다(자정을 넘기면 다음 날 첫차는 표에 없으니 '오늘 운행 끝') */
   function nextRides(list) {
@@ -1549,6 +1653,7 @@ const Guest = (() => {
   }
   // 타일 아래 한 줄: 운영시간 또는 오늘 적용 시즌만 — 나머지는 비운다(표 첫 줄·설명 미리보기는 오히려 헷갈린다)
   function tileHint(x) {
+    if (KB.ended(x)) return T('운영 기간 끝남');
     if (x.hours) return x.hours.split(' · ')[0];
     if (x.season) { const d = KB.today(); const s = x.season.find((z) => d >= z.from && d <= z.to); if (s) return s.label; }
     return '';
@@ -1986,14 +2091,18 @@ const Guest = (() => {
       else $('guideZone').scrollIntoView({ behavior: REDUCE() ? 'auto' : 'smooth' });
     }));
 
+    // 오늘 운영상황(공식) — 받아 오면 나타난다
+    const box = $('notice');
+    box.replaceChildren(); box.hidden = true;
+    liveHome(box);
     // 기간 한정 안내 — 시작 사흘 전부터 끝나는 날까지
-    const n = KB.all().find((e) => e.notice);
+    const soon = new Date(Date.parse(KB.today() + 'T00:00:00Z') + 3 * 86400e3).toISOString().slice(0, 10);
+    const n = KB.all().find((e) => e.notice && (!e.from || e.from <= soon));
     if (n) {
-      const box = $('notice');
       const b = el('button', 'notice-b'); b.type = 'button';
       b.append(el('span', 'notice-k', T('기간 한정')), el('b', null, LE(n).t), icon('i-chev', 'ic sm'));
       b.addEventListener('click', () => goTo(n.id));
-      box.replaceChildren(b); box.hidden = false;
+      box.appendChild(b); box.hidden = false;
     }
 
     // 내 객실 — 고른 손님에게만 맞춤 구획, 아니면 고르기 안내
