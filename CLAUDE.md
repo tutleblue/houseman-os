@@ -37,13 +37,16 @@ tools/guest-audit.js  ← 손님 앱 유출 검사. guest/kb.js를 고치면 반
     단 공식홈 보조색 #999·#9e8d7b는 대비 미달이라 #6b6560·#7a6a58로 바꿔 쓴다(작은 글자 4.5:1).
     로고는 자체 제작 C안(안내 말풍선+산 능선, index.html `<symbol id="logo">`). 로고를 고치면 node tools/guest-icons/make-icons.cjs로 앱 아이콘도 다시 굽는다.
   ※ 손님 앱 배포: Cloudflare Pages `vivaldis-guest` → https://vivaldis-guest.pages.dev
-    node tools/guest-audit.js → cd cloudflare/guest → npx --yes wrangler@latest pages deploy --branch main
+    node tools/guest-audit.js → cd cloudflare/guest → npx --yes wrangler@4.176.2 pages deploy --branch main   (@latest는 설치 오류가 난 적이 있어 버전을 고정)
     (cloudflare/guest/wrangler.toml이 docs/guest 정적 파일 + functions/api/chat.js 를 함께 올린다)
     guest/ 폴더는 자기완결이어야 한다 — 상위 폴더(../) 파일을 참조하지 말 것.
   ※ 손님 지도: Leaflet은 guest/vendor/에 직접 둔다(CDN 금지). 타일은 OSM만 — 다른 타일 서버를 쓰면 CSP(index.html meta + _headers)도 같이 고칠 것.
     내 위치는 기기 안에서만 쓴다(서버로 보내지 말 것). 핀 좌표는 tools/guest-crawl/georef.cjs로 재생성.
   ※ 손님 운영상황: functions/_lib/status.js가 소노 공식 운영상황(오션월드·스키)을 중계하고 챗·화면 카드가 함께 쓴다. 못 받으면 카드를 숨긴다(지난 시간을 오늘 것처럼 보이지 말 것).
     철이 끝난 시설은 kb.js 항목에 off: '마지막 운영일'. 날짜 처리를 고치면 node tools/guest-date-check.mjs.
+  ※ 손님 겨울 화면: guest.js `winter()`는 kb `ski`의 off(마지막 운영일)로 정한다 — 날짜를 코드에 따로 박지 말 것. 새 시즌에는 kb의 off만 바꾼다.
+  ※ 손님 '소노 앱에서 하기'(guest.js `APP_DO`): 공식 글에 앱으로 된다고 적힌 일만. 앱 안 화면 링크·공식 로고 금지, 주소는 `APP_STORE` 두 개뿐.
+  ※ 손님 못 답한 질문 집계(functions/_lib/miss.js, D1 vivaldis-guest-miss): 주제·날짜·언어·횟수만. 질문 글·IP·동·타입을 저장하지 말 것. 주제를 고치면 node tools/guest-miss-check.mjs.
   ※ 손님 분실물: functions/api/lost.js가 공식 분실물 센터 공개 API를 중계한다. 허용 목록에 있는 칸만 옮길 것(원본에는 내보내면 안 되는 칸이 섞여 있다).
   ※ 손님 다국어(ko·en·ja·zh): 화면 문구는 T('한국어 원문')로 감싼다(상수는 _T로 표시). kb.js를 고치면 node tools/guest-i18n/extract.cjs → stale.cjs(바뀐 것만 todo.json으로) → 번역(tools/guest-i18n/TRANSLATE.md 규칙)을 out/{lang}/stale.json에 → merge-stale.cjs en ja zh → check.cjs(숫자 보존 검사) 순서. merge.cjs는 낡은 번역을 새것처럼 만드니 쓰지 말 것. 지문이 다른 항목은 앱이 한국어로 보여 준다.
   ※ 손님 내 객실 맞춤(guest/stay.js): kb.js 줄을 가리키기만 한다(새 사실 금지). kb.js를 고치면 node tools/guest-stay-check.cjs.

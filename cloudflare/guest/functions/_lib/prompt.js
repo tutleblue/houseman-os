@@ -99,9 +99,9 @@ export function dateHints(q, now = seoulNow()) {
 
 /* 답변 언어 지시를 그 언어로도 — 한국어 지시문·한국어 자료 사이에서 가벼운 모델이 한국어로 답하는 일이 잦았다(평가 4/8, 재시도 후에도) */
 export const NATIVE = {
-  일본어: '必ず日本語だけで答えてください。韓国語の文は書かないでください（施設名の韓国語は括弧の中だけ）。',
-  중국어: '请只用中文回答，不要写韩文句子（设施名称的韩文只能放在括号里）。',
-  영어: 'Answer only in English. Do not write Korean sentences (Korean facility names only inside parentheses).',
+  일본어: '必ず日本語だけで答えてください。韓国語の文は書かないでください（施設名の韓国語は括弧の中だけ）。資料にない内容なら「この案内にはない内容です。」で始めてください。',
+  중국어: '请只用中文回答，不要写韩文句子（设施名称的韩文只能放在括号里）。如果资料中没有相关内容，请以“本指南中没有相关内容。”开头。',
+  영어: 'Answer only in English. Do not write Korean sentences (Korean facility names only inside parentheses). If the material has nothing relevant, start with "This is not covered in this guide."',
 };
 export function systemPrompt(now = seoulNow(), collectedAt = '2026-09-23', lang = '') {
   return baseSystem(now, collectedAt) + (lang ? `\n\n# 이번 답변 언어\n${lang}. ${NATIVE[lang] || ''}` : '');
@@ -174,6 +174,9 @@ export function answerLanguage(q) {
   if (/[a-zA-Z]/.test(q)) return '영어';
   return '';
 }
+
+/* 쓰다가 스스로 고친 흔적 — "19:00 to 18:30 (wait, night 19:00 to 23:00)"처럼 틀린 숫자와 혼잣말이 손님에게 그대로 나갔다(2026-12-22 라이브 확인) → 다시 쓴다 */
+export const selfFix = (text) => /[(（—]\s*(?:(?:wait|actually|correction|sorry|oops)\b|(?:아니|아,|정정|수정|いや|訂正|更正|不对)\s*[,.:、，：])/i.test(String(text));
 
 /* 자료 속 기간 표기를 찾아 [시작, 끝]으로 — "2026.10.12 ~ 12.20", "10.12 ~ 12.20", "10월 12일부터 12월 20일까지",
    "10월 7일까지", "10월 14일부터", "(~10.18)", "12.05~27.03.01".

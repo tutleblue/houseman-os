@@ -165,6 +165,7 @@ const Guest = (() => {
       a.append(el('span', null, e.link[0]), icon('i-out', 'ic'));
       box.appendChild(a);
     }
+    const app = appLink(o.id); if (app) box.appendChild(app);
     if (e.tel) box.appendChild(calls(e.tel));
     if (e.id === 'request-items' || /^req-/.test(e.id)) {                 // 묵는 동을 골라 동별 목록으로
       const row = el('div', 'chips req-bld'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', T('묵는 동 고르기'));
@@ -194,6 +195,19 @@ const Guest = (() => {
     return box;
   }
 
+  /* 소노 앱에서 하기 — 안내 글(공식 원문)에 '소노 앱에서 할 수 있다'고 적힌 일만 넣는다. 앱 안 화면으로 바로 가는 공식 주소는 없어서
+     스토어 화면을 연다(설치돼 있으면 거기서 '열기'). 공식 로고·앱 아이콘은 쓰지 않는다. */
+  const APP_DO = { 'checkout-guide': _T('모바일 체크아웃'), 'mobile-ticket': _T('모바일 이용권 바코드'), membercard: _T('모바일 회원카드'), 'booking-check': _T('예약 확인·변경'),
+    'car-register': _T('차량번호 등록'), cancel: _T('위약금 면제 신청'), 'ow-cabana': _T('카바나 예약'), 'ow-inside': _T('모바일 코인 구매'), 'ski-season': _T('스키학교 신청') };
+  const APP_STORE = { ios: 'https://apps.apple.com/app/id6478385594', android: 'https://play.google.com/store/apps/details?id=com.sono.hotelsresorts' };
+  function appLink(id) {
+    if (!APP_DO[id]) return null;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    const a = el('a', 'xlink'); a.href = ios ? APP_STORE.ios : APP_STORE.android; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const tx = el('span', 'xlink-t'); tx.append(el('span', null, T(APP_DO[id])), el('small', null, T('소노 앱에서 하기 · 스토어 화면이 열려요')));
+    a.append(tx, icon('i-out', 'ic'));
+    return a;
+  }
   // 밖으로 내보내는 링크는 공식·예약 사이트만 (자료에 다른 주소가 섞여도 버튼으로 만들지 않는다)
   const LINK_OK = /^https:\/\/((www\.)?sonohotelsresorts\.com|(www\.)?vivabus\.co\.kr|map\.naver\.com|(www\.)?sonofelicecc\.com|(www\.)?sonofeliceeclub\.com)\//;
   const REQ_BLD = { A: _T('Tower A'), B: _T('Tower B'), C: _T('Tower C'), calm: _T('소노캄'), pet: _T('소노펫'), D: _T('Tower D 호텔') };
@@ -244,10 +258,14 @@ const Guest = (() => {
     return art;
   }
 
-  const QUICK = [_T('퇴실 시간'), _T('오션월드 요금'), _T('편의점'), _T('인원 추가'), _T('사우나'), _T('수유실')];
+  /* 겨울 첫 화면 — 스키장 운영 기간(ski 항목의 off)이 끝나면 저절로 평소 화면으로 돌아간다 */
+  const winter = () => { const s = KB.get('ski'); return !!(s && s.off) && !KB.ended(s); };
+  const QUICK_ALL = [_T('퇴실 시간'), _T('오션월드 요금'), _T('편의점'), _T('인원 추가'), _T('사우나'), _T('수유실')];
+  const QUICK_WINTER = [_T('스키장 운영시간'), _T('리프트 요금'), _T('스노위랜드'), _T('셔틀버스'), _T('퇴실 시간'), _T('사우나')];
+  const FAQ_ALL = ['checkin', 'amenity', 'extra-person', 'ow-bring', 'goodngoods', 'clinic'], FAQ_WINTER = ['ski', 'snowy', 'shuttle', 'checkin', 'amenity', 'extra-person'];
   function chipRow(list) {
     const row = el('div', 'chips');
-    for (const t of list || QUICK) {
+    for (const t of list || (winter() ? QUICK_WINTER : QUICK_ALL)) {
       const q = T(t), b = el('button', 'chip', q); b.type = 'button';     // 번역한 말로 물어야 답도 그 언어로 온다
       b.addEventListener('click', () => ask(q));
       row.appendChild(b);
@@ -530,13 +548,15 @@ const Guest = (() => {
       if (e.link && LINK_OK.test(e.link[1]) && !links.some((x) => x[1] === e.link[1])) links.push(e.link);
       for (const t of e.tel || []) if (!tels.some((x) => x[1] === t[1]) && tels.length < 4) tels.push(t);
     }
-    if (!links.length && !tels.length) return null;
+    const apps = list.map((o) => appLink(o.id)).filter(Boolean).slice(0, 2);
+    if (!links.length && !tels.length && !apps.length) return null;
     const box = el('div', 'acts');
     box.appendChild(el('p', 'where-h', T('예약·문의')));
     for (const [name, href] of links) {
       const a = el('a', 'xlink'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.append(el('span', null, name), icon('i-out', 'ic')); box.appendChild(a);
     }
+    box.append(...apps);
     if (tels.length) box.appendChild(calls(tels));
     return box;
   }
@@ -1664,7 +1684,8 @@ const Guest = (() => {
     groups.forEach(([, es]) => es.forEach((e) => used.add(e.id)));
     const rest = all.filter((e) => !used.has(e.id));
     if (rest.length) groups.push([groups.length ? _T('그 밖의 안내') : '', rest]);
-    for (const [name, es, subj] of groups) {
+    for (const [name, list, subj] of groups) {
+      const es = [...list.filter((e) => !KB.ended(e)), ...list.filter((e) => KB.ended(e))];   // 운영이 끝난 시설은 묶음 안에서 뒤로
       if (!es.length) continue;
       const sec = el('section', 'toc-g');
       if (name) sec.appendChild(el('h3', 'toc-h', T(name)));
@@ -2059,6 +2080,8 @@ const Guest = (() => {
     $('today').textContent = d.toLocaleDateString(I.locale, { month: 'long', day: 'numeric', weekday: 'long' });
     $('at').textContent = dotDate(KB.AT);
     $('quick').replaceChildren(chipRow());
+    $('hero').classList.add(winter() ? 's-winter' : 's-all');
+    if (winter()) document.querySelector('.hero-media').setAttribute('aria-label', T('해 질 녘 눈 덮인 슬로프 (분위기 이미지)'));
 
     const toc = $('toc');
     for (const c of KB.CATS) {
@@ -2075,7 +2098,7 @@ const Guest = (() => {
 
     // 자주 찾는 안내 — 공식홈 'New & Hot'처럼 가로로 넘기는 사진 카드
     const faq = $('faq');
-    for (const id of ['checkin', 'amenity', 'extra-person', 'ow-bring', 'goodngoods', 'clinic']) {
+    for (const id of winter() ? FAQ_WINTER : FAQ_ALL) {
       const e = KB.get(id); if (!e || !KB.live(e)) continue;
       const x = LE(e), li = el('li'), b = el('button', 'pcard'); b.type = 'button';
       const ph = el('span', 'pcard-img'), f = imgOf(e);                       // 답변 화면과 같은 사진

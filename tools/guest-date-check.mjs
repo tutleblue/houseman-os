@@ -2,7 +2,7 @@
    자료(kb.js)에는 "11월 1일까지", "12.05~27.03.01"처럼 연도가 없거나 두 자리인 기간이 많다.
    해가 바뀌어도(1월·3월) 같은 뜻으로 읽는지, 끝난 시설·끝난 시즌을 밝히는지 본다.
    배경: 2026-12까지는 연도 없는 날짜를 '올해'로 읽어, 2027-01-01부터 "11월 1일까지"가 다시 기간 안이 됐다. */
-import { rangesIn, userMessage, dateHints } from '../cloudflare/guest/functions/_lib/prompt.js';
+import { rangesIn, userMessage, dateHints, selfFix } from '../cloudflare/guest/functions/_lib/prompt.js';
 import { liveLines, liveKinds, slopeWhen } from '../cloudflare/guest/functions/_lib/status.js';
 import { KB, Search } from '../cloudflare/guest/functions/_lib/kb.js';
 
@@ -55,6 +55,16 @@ eq('스키 질문', liveKinds('오늘 스키장 몇 시까지 해?'), ['ski']); 
   eq('December 25', d('Is the ski slope open on December 25?'), ['2026-12-25']); eq('Dec 25th', d('open Dec 25th'), ['2026-12-25']); eq('25 December', d('on 25 December'), ['2026-12-25']);
   eq('12月25日', d('12月25日は営業していますか'), ['2026-12-25']); eq('12/25', d('12/25 오션월드'), ['2026-12-25']); eq('1/3은 내년', d('1/3 스키'), ['2027-01-03']);
   eq('may는 달이 아닐 수 있다', d('may I bring food'), []); eq('숫자만', d('3 people'), []); eq('12월 26일', d('12월 26일 스키'), ['2026-12-26']); eq('2/30 없음', d('2/30'), []);
+}
+
+{ // 겨울 시설은 시즌이 끝나면 저절로 '끝남'
+  for (const id of ['ski', 'ski-rental', 'snowy', 'snowy-fee', 'shuttle']) { eq(`${id} 3/1까지 운영`, KB.ended(KB.get(id), '2027-03-01'), false); eq(`${id} 3/2 끝남`, KB.ended(KB.get(id), '2027-03-02'), true); }
+  has('3/2 스키 끝남 표시', userMessage([KB.get('ski')], '스키 타요?', Search.entryText, '2027-03-02', [], '', { collectedAt: KB.AT }), '운영 상태:');
+  has('12/23 스키 끝남 표시 없음', userMessage([KB.get('ski')], '스키 타요?', Search.entryText, '2026-12-23', [], '', { collectedAt: KB.AT }), '운영 상태:', false);
+}
+{ // 혼잣말로 고쳐 쓴 답은 다시 쓴다
+  eq('wait', selfFix('night sessions from 19:00 to 18:30 (wait, night 19:00 to 23:00)'), true); eq('아니,', selfFix('18:00까지(아니, 20:00까지)예요'), true);
+  for (const s of ['Please wait, the lift may stop.', '어린이(소인)는 10,000원', 'SONO Reservation Center (1588-4888)', '실내존(10:30~20:00)이 아니라 야외존이에요']) eq(`정상: ${s}`, selfFix(s), false);
 }
 
 console.log(bad ? `실패 ${bad} / ${n}` : `통과 ${n}`);

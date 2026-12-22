@@ -162,6 +162,15 @@ vivaldi-houseman-os/
 - 이 PC에만 있던 v0.20~v0.24와 손님 앱 전체를 브랜치 `backup/2026-12-22`에 올렸다(138개 파일, 새로 받아 해시 대조). 작업 브랜치는 `winter-2026`. 공개하지 않는 문서(`project/SONO_APP.md`, `reports/`, `research_notes/`)는 `.gitignore`로 빼고 비공개 `houseman-os-data`의 `notes/`에 백업했다.
 - 이 저장소에는 git 사용자 이름·메일 설정이 없다. 커밋은 `git -c user.name=tutleblue -c user.email=278587963+tutleblue@users.noreply.github.com commit …`로 한다(개인 메일을 공개 저장소에 남기지 않기).
 
+### 투숙객 안내 앱 guest v2.6.0 (2026-12-22) — 겨울 첫 화면 · 소노 앱 버튼 · 못 답한 질문 집계
+- **겨울 첫 화면**: `ski` 항목의 `off`(2027-03-01)가 지나지 않았으면 겨울 사진(`img/snow.jpg`)·추천 질문·자주 찾는 안내를 쓰고, 지나면 저절로 평소 화면으로 돌아간다(guest.js `winter()`). 다음 겨울에는 kb.js에서 `off`를 새 마지막 날로 바꾸면 다시 켜진다. 끝난 시설은 묶음 안에서 뒤로 간다.
+- **소노 앱에서 하기**: guest.js `APP_DO` — 안내 글에 '소노 앱에서 할 수 있다'는 공식 근거가 있는 항목 9개에만 버튼. 앱 안 화면으로 가는 공식 주소는 없어 스토어 화면(기기에 따라 Play / App Store)을 연다. 비품 요청·문 열기는 공식 근거가 없어 넣지 않았다.
+- **못 답한 질문 집계**: `_lib/miss.js` → Cloudflare D1 `vivaldis-guest-miss`, 표 `miss(day, topic, lang, n)`. 근거가 없거나 "없는 내용"이라고 답한 질문을 **미리 정한 주제와 횟수로만** 센다. 질문 글·IP·동·객실 타입은 저장하지 않는다. 저장이 실패해도 답에는 영향이 없다. 개인정보 문구(첫 화면 맨 아래)에도 적었다.
+  - 보기: `cd cloudflare/guest && npx --yes wrangler@4.176.2 d1 execute vivaldis-guest-miss --remote --command "SELECT topic, lang, SUM(n) n FROM miss GROUP BY topic, lang ORDER BY n DESC"`
+- **챗**: 쓰다가 스스로 고친 흔적("(wait, …)")이 있는 답은 한 번 다시 쓴다(`prompt.js` `selfFix`). 외국어 답도 자료에 없으면 정해진 문장으로 시작한다.
+- **검색**: 영어·일본어·중국어의 리프트·슬로프·눈썰매·불꽃놀이, "check in / check-out" 표기를 알아듣는다.
+- 검사: `node tools/guest-miss-check.mjs`(주제 분류), `node tools/guest-date-check.mjs`(시즌 끝·혼잣말 사례 추가).
+
 ### 투숙객 안내 앱 guest v2.5.1 (2026-12-22) — 겨울 자료
 - **kb.js를 겨울 공식 자료로 갱신**(`AT` 2026-12-22, 140항목): 스키(운영 시간·리프트·렌탈·스키학교·할인), 스노위랜드(개장·특별요금), 곤돌라, 더블랙반(정상 휴게소, 11.21 개장), 오션월드(윈터 시즌·실내 대여), 서울 셔틀, 식음·놀이시설 겨울 시간, 연말 행사. 모두 `kbpatch.cjs`로 원문 인용을 붙여 반영했다. 출처와 어긋난 값은 `GUEST_SOURCES.md` §10.
 - 새 항목: `shuttle-in`(소노펠리체·빌리지 단지 안 셔틀), `winter-show`(연말 불꽃쇼·카운트다운, 2027-01-01 뒤 자동으로 숨음).
@@ -554,7 +563,7 @@ vivaldi-houseman-os/
 **배포 방법이 바뀌었다** — 이제 `cloudflare/guest`에서:
 ```bash
 node tools/guest-audit.js
-cd cloudflare/guest && npx --yes wrangler@latest pages deploy --branch main
+cd cloudflare/guest && npx --yes wrangler@4.176.2 pages deploy --branch main
 ```
 (wrangler.toml이 정적 폴더 `../../docs/guest`와 함수를 함께 올린다. `docs/guest`만 올리면 /api/chat이 사라진다.)
 
@@ -568,7 +577,7 @@ cd cloudflare/guest && npx --yes wrangler@latest pages deploy --branch main
 **배포: https://vivaldis-guest.pages.dev** (Cloudflare Pages 프로젝트 `vivaldis-guest`)
 ```bash
 node tools/guest-audit.js    # 먼저 유출 검사
-npx --yes wrangler@latest pages deploy docs/guest --project-name vivaldis-guest --branch main --commit-dirty=true
+npx --yes wrangler@4.176.2 pages deploy docs/guest --project-name vivaldis-guest --branch main --commit-dirty=true
 ```
 - wrangler 최신판은 `pages project create`를 Workers로 넘기려다 실패한다 → 프로젝트는 `--force`로 기존 Pages에 한 번 만들었다.
   **이후 배포에는 `--force`를 붙이지 않는다.** wrangler는 저장소에 설치하지 않고 `npx --yes`로 받는다.

@@ -1,7 +1,7 @@
 /* 투숙객 안내 SW — 하우스맨 앱(../sw.js)과 캐시를 나눈다. 네트워크 우선 + 오프라인 폴백.
    scope가 이 폴더라서 이 폴더의 페이지는 하우스맨 SW가 아니라 이 SW가 맡는다. */
-const CACHE = 'guest-v2.5.1';
-const ASSETS = ['./', 'index.html', 'guest.css', 'guest.js', 'search.js', 'i18n.js', 'map.js', 'b1map.js', 'places.js', 'stay.js', 'kb.js', 'vendor/leaflet.min.js', 'vendor/leaflet.min.css', 'manifest.webmanifest', 'img/hero.jpg', 'icon-192.png'];
+const CACHE = 'guest-v2.6.0';
+const ASSETS = ['./', 'index.html', 'guest.css', 'guest.js', 'search.js', 'i18n.js', 'map.js', 'b1map.js', 'places.js', 'stay.js', 'kb.js', 'vendor/leaflet.min.js', 'vendor/leaflet.min.css', 'manifest.webmanifest', 'img/hero.jpg', 'img/snow.jpg', 'icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

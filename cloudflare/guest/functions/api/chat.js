@@ -12,8 +12,9 @@
      {"type":"done"}  또는  {"type":"error","code":"..."} */
 
 import { KB, Search, Stay } from '../_lib/kb.js';
-import { systemPrompt, userMessage, seoulNow, dateHints, answerLanguage } from '../_lib/prompt.js';
+import { systemPrompt, userMessage, seoulNow, dateHints, answerLanguage, selfFix } from '../_lib/prompt.js';
 import { getStatus, liveKinds, liveLines } from '../_lib/status.js';
+import { countMiss, saidNone } from '../_lib/miss.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 // 사용자 결정(2026-09-30): lite 모델만 — flash-latest(3.5 Flash)는 단가가 약 4.5배. 실제 값은 wrangler.toml [vars] GEMINI_MODELS와 같게 둔다
@@ -226,7 +227,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const pump = (async () => {
     try {
       await send({ type: 'meta', model: models[first.i], sources: sources.map((e, i) => ({ n: i + 1, id: e.id, t: e.t })), ...(live ? { live: kinds, day: liveDay } : {}) });
-      let cur = first, langRetry = 0;
+      let cur = first, langRetry = 0, fixRetry = 0;
       while (cur) {
         const { text, finish } = await relay(cur.c);
         if (finish === 'SAFETY' || finish === 'PROHIBITED_CONTENT') { await send({ type: 'error', code: 'blocked' }); return; }
@@ -243,7 +244,17 @@ export async function onRequestPost({ request, env, waitUntil }) {
           const next = (cur.i + 1 < models.length && (await connect(cur.i + 1, again))) || (await connect(cur.i, again, cur.i + 1));
           if (next) { await send({ type: 'reset', model: models[next.i] }); cur = next; continue; }
         }
-        if (whole) { await send({ type: 'done' }); return; }
+        if (whole && selfFix(text) && !fixRetry) {
+          fixRetry++;
+          const next = (cur.i + 1 < models.length && (await connect(cur.i + 1))) || (await connect(cur.i, body, cur.i + 1));
+          if (next) { await send({ type: 'reset', model: models[next.i] }); cur = next; continue; }
+        }
+        if (whole) {
+          await send({ type: 'done' });
+          // 못 답한 질문은 주제와 횟수만 센다(질문 글은 남기지 않는다 — miss.js)
+          if (!sources.length || saidNone(text)) await countMiss(env.MISS_DB, now.date, sq, lang);
+          return;
+        }
         const next = await connect(cur.i + 1);
         if (!next) { await send(text.trim() ? { type: 'error', code: 'incomplete' } : { type: 'error', code: 'empty' }); return; }
         await send({ type: 'reset', model: models[next.i] });
