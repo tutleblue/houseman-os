@@ -80,7 +80,7 @@ const Guest = (() => {
     'mountain-food': 'foodcourt', cafe: 'cafe', goodngoods: 'store', shops: 'mall',
     // 도움이 필요할 때 · 교통 (분야 사진 없음)
     clinic: 'clinic', firstaid: 'clinic', nursing: 'nursing', laundry: 'laundry', lost: 'lost',
-    parking: 'parking', shuttle: 'bus', 'bus-yangdeok': 'bus', 'bus-hongcheon': 'bus', 'bus-chuncheon': 'bus', ev: 'ev',
+    parking: 'parking', shuttle: 'bus', 'shuttle-in': 'bus', 'winter-show': null, 'bus-yangdeok': 'bus', 'bus-hongcheon': 'bus', 'bus-chuncheon': 'bus', ev: 'ev',
   };
   const imgOf = (e) => (e.id in ENTRY_IMG ? ENTRY_IMG[e.id] : CAT_IMG[e.cat]) || null;
   function photo(f, cls) {
@@ -1617,11 +1617,11 @@ const Guest = (() => {
     snow: [[_T('스키월드'), ['ski', 'ski-slopes', 'ski-rental', 'ski-season', 'ski-discount'], 'ski'],
       [_T('스노위랜드'), ['snowy', 'snowy-fee', 'playzone'], 'snowy'], [_T('사계절 놀거리'), ['gondola', 'luge', 'roller', 'parkgolf']]],
     play: [[_T('비바 플렉스 몰 (지하)'), ['flexmall', 'bowling', 'karaoke', 'pcroom', 'arcade', 'shooting', 'billiards', 'kids-rides', 'playcastle', 'laser'], 'flex'],
-      [_T('실내 체험·키즈'), ['k1', 'legend', 'xrpark', 'antworld', 'bono', 'musicbank']], [_T('야외·자연'), ['horse', 'golf', 'garden', 'forest', 'trail']]],
+      [_T('실내 체험·키즈'), ['k1', 'legend', 'xrpark', 'antworld', 'bono', 'musicbank']], [_T('야외·자연'), ['winter-show', 'horse', 'golf', 'garden', 'forest', 'trail']]],
     food: [[_T('한눈에·배달'), ['dining', 'roomservice']], [_T('뷔페'), ['breakfast', 'dinner-buffet']],
       [_T('식당'), ['michaewon', 'sikgaek', 'sigoljangteo', 'rodin', 'bbq']], [_T('비바 플렉스 몰'), ['flex-dining', 'foodcourt'], 'flex'],
       [_T('카페·간편식'), ['cafe', 'mountain-food']], [_T('편의점·매장'), ['goodngoods', 'shops']]],
-    go: [[_T('차로 올 때'), ['address', 'parking', 'ev']], [_T('버스로 올 때'), ['shuttle', 'bus-yangdeok', 'bus-hongcheon', 'bus-chuncheon']], [_T('돌아갈 때'), ['go-seoul']]],
+    go: [[_T('차로 올 때'), ['address', 'parking', 'ev']], [_T('버스로 올 때'), ['shuttle', 'bus-yangdeok', 'bus-hongcheon', 'bus-chuncheon']], [_T('돌아갈 때'), ['go-seoul']], [_T('단지 안에서'), ['shuttle-in']]],
     help: [[_T('아플 때'), ['clinic', 'pharmacy', 'firstaid', 'nursing']], [_T('연락·분실물'), ['center', 'receipt', 'emergency-num', 'lost']],
       [_T('편의 시설'), ['laundry', 'business', 'smoking']]],
   };

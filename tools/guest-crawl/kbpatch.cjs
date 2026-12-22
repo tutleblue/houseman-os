@@ -46,7 +46,7 @@ function span(id) {
 // ── 값 → JS 글 ──
 const str = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
 const val = (v) => (Array.isArray(v) ? `[${v.map(val).join(', ')}]` : v && typeof v === 'object' ? `{ ${Object.entries(v).map(([k, x]) => `${/^[a-z]\w*$/i.test(k) ? k : str(k)}: ${val(x)}`).join(', ')} }` : typeof v === 'string' ? str(v) : String(v));
-const ORDER = ['id', 'cat', 't', 'k', 'a', 'loc', 'hours', 'times', 'season', 'rows', 'list', 'link', 'tel', 'see', 'src', 'until', 'bld'];
+const ORDER = ['id', 'cat', 't', 'k', 'a', 'loc', 'hours', 'times', 'season', 'rows', 'list', 'link', 'tel', 'see', 'src', 'until', 'off', 'bld'];
 function emit(e) {
   const keys = [...ORDER.filter((k) => k in e), ...Object.keys(e).filter((k) => !ORDER.includes(k))];
   const head = keys.filter((k) => ['id', 'cat', 't', 'k'].includes(k)).map((k) => `${k}: ${val(e[k])}`).join(', ');

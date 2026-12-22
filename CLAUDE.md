@@ -32,7 +32,7 @@ tools/guest-audit.js  ← 손님 앱 유출 검사. guest/kb.js를 고치면 반
   ※ 손님 앱(guest/)은 소노 공식홈 디자인 언어(Noto Sans KR+Lato, #866d4b, 4px/30px)를 따른다.
     사진은 Higgsfield로 만든 분위기 이미지(guest/img)만 — 공식 사진·로고·워드마크 금지는 동일.
     사진은 항목 내용과 맞아야 한다 — guest.js `ENTRY_IMG`에 항목별로 지정(분야 사진이 안 맞으면 따로 지정하거나 null로 사진을 뺀다).
-  ※ 손님 안내 자료(kb.js)는 공식 원문으로 확인한 것만 넣는다: 재수집 `tools/guest-crawl/render.mjs` → 대조 → `tools/guest-crawl/kbpatch.cjs`(패치마다 원문 인용, 수집본에 없으면 반영 안 됨).
+  ※ 손님 안내 자료(kb.js)는 공식 원문으로 확인한 것만 넣는다: 재수집 `tools/guest-crawl/menus.mjs`(쪽 목록) → `render.mjs` → 대조(쪽 전체 원문으로) → `tools/guest-crawl/kbpatch.cjs`(패치마다 원문 인용, 수집본에 없으면 반영 안 됨).
     답변 위치 지도는 `docs/guest/places.js`(항목 → 위치). 좌표는 OSM·가이드맵 근거만, 이름 없는 주차장엔 공식 이름을 붙이지 않는다.
     단 공식홈 보조색 #999·#9e8d7b는 대비 미달이라 #6b6560·#7a6a58로 바꿔 쓴다(작은 글자 4.5:1).
     로고는 자체 제작 C안(안내 말풍선+산 능선, index.html `<symbol id="logo">`). 로고를 고치면 node tools/guest-icons/make-icons.cjs로 앱 아이콘도 다시 굽는다.

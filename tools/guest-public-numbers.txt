@@ -16,3 +16,7 @@
 033-439-4420  라 마티나            /complex_vp/diningviewall/detail/DIN00027660 (2026-09-28 수집)
 033-439-4523  포레스타             /complex_vp/diningviewall/detail/DIN00027199 (2026-09-28 수집)
 1644-0063     소노펠리체 컨트리클럽 예약·문의   https://www.sonofelicecc.com/rsvguide.rsvGuide.dp/dmparse.dm · FAQ 「컨트리 클럽 예약규정」 (2026-09-28 수집)
+033-439-8444  스키학교             /skiboard/skischool/detail/PND00014141 (2026-12-22 수집)
+033-439-7338  픽플라자 (더블랙반)   /complex_vp/diningviewall/detail/DIN00056169 (2026-12-22 수집)
+033-439-7690  플라워플로우 (더블랙반) /complex_vp/diningviewall/detail/DIN00056170 (2026-12-22 수집)
+033-439-7872  메인센터 카페테리아   /complex_vp/diningviewall/detail/DIN00023511 (2026-12-22 수집)

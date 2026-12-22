@@ -27,7 +27,7 @@ eq('시각은 날짜가 아니다', one('10:00~17:30', '2026-12-22'), []);
 for (const day of ['2026-12-22', '2027-01-05', '2027-03-02']) {
   const now = { date: day, time: '10:00', weekday: '화' };
   const msg = (id, q) => userMessage([KB.get(id)], q, Search.entryText, day, dateHints(q, now), '', { collectedAt: KB.AT });
-  for (const id of ['luge', 'parkgolf', 'infinity']) {
+  for (const id of ['luge', 'parkgolf', 'roller']) {
     if (!KB.get(id) || !KB.get(id).off) continue;
     has(`${day} ${id} 끝남 표시`, msg(id, '오늘 해요?'), '운영 상태:');
   }
