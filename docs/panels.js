@@ -121,7 +121,7 @@ const Panels = (() => {
     const cycle = (id, body) => {
       const r = (Store.load().rooms || []).find((x) => x.id === id); if (!r) return;
       const next = ORDER[(ORDER.indexOf(r.status) + 1) % ORDER.length];
-      try { Store.setRoomStatus(id, next, { worker: (Store.Auth.current || {}).name || '' }); draw(body); }
+      try { Store.setRoomStatus(id, next, { worker: Store.who }); draw(body); }
       catch (e) { alert(e.message); }
     };
     open('객실 상태 보드', '눌러서 상태 바꾸기 · 되돌리기 가능', `

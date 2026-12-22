@@ -178,7 +178,8 @@ const Knowledge = (() => {
     for (const t of toks) {
       if (t.length >= 3 && !docFreq(ix, t.toLowerCase())) {
         const p = t.slice(0, 2);
-        if (docFreq(ix, p.toLowerCase())) extra.push(p);
+        // 한글만 — 영어는 두 글자를 자르면 아무 낱말에나 걸린다('plmk' → Playground). '이상한'의 '이상'도 뜻이 달라 뺀다
+        if (/^[가-힣]{2}$/.test(p) && p !== '이상' && docFreq(ix, p.toLowerCase())) extra.push(p);
       }
     }
     // 현장에서 같은 뜻으로 쓰는 말 — 자료는 「요금」이라 적혀 있는데 손님은 「입장료·이용료」라고 묻는다.

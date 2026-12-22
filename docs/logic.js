@@ -6,10 +6,23 @@ const Logic = (() => {
   const now = () => { const d = new Date(); const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return x.toISOString().slice(0, 19).replace('T', ' '); };
   const dday = (dl) => !dl ? 999 : Math.ceil((new Date(dl.replace(' ', 'T')) - Date.now()) / 86400000);
   const daysSince = (ts) => !ts ? 0 : Math.floor((Date.now() - new Date(ts.replace(' ', 'T'))) / 86400000);
+  const minsSince = (ts) => !ts ? 0 : Math.max(0, Math.floor((Date.now() - new Date(ts.replace(' ', 'T'))) / 60000));
   const tracked = (s) => s.min != null && s.min !== '';
 
   const STAGES = ['reported', 'first_check', 'second_action', 'transferred', 'done'];
   const STAGE_KO = { reported: '접수', first_check: '1차 확인', second_action: '2차 조치', transferred: '시설팀 이관', done: '완료' };
+
+  const ago = (ts) => { const m = minsSince(ts); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+  const LATE_MIN = 30;   // 요청을 받고 이만큼 지나면 늦은 것으로 표시
+  const REQ_KO = { open: '접수', doing: '가는 중', done: '완료', canceled: '취소' };
+  /* 같은 방에 같이 들고 갈 것끼리 묶는다(방·단계·담당이 같은 것) */
+  function groupRequests(list) {
+    const g = new Map();
+    list.forEach((r) => { const k = [r.bld, r.room, r.stage, r.assignee || ''].join('|'); if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
+    return [...g.values()].map((rs) => ({ ids: rs.map((r) => r.id), rows: rs, room: rs[0].room, stage: rs[0].stage, assignee: rs[0].assignee, ts: rs[0].ts, text: rs.map(itemText).join(', '), note: [...new Set(rs.map((r) => r.note).filter(Boolean))].join(' / ') }));
+  }
+  const itemText = (r) => (r.qty === 1 && !r.unit ? r.item : `${r.item} ${r.qty}${r.unit || ''}`);
+  const reqText = (r) => `${r.room}호 ${itemText(r)}`;
 
   /* scope: null이면 현재 선택 동, '*'이면 전체 동(챗 기본 — 동을 미리 고를 필요 없게) */
   function rows(coll, scope) {
@@ -27,13 +40,15 @@ const Logic = (() => {
     const lostStored = lost.filter((l) => l.status === 'stored');
     const openDefects = defects.filter((d) => d.stage !== 'done');
     const staleDefects = openDefects.filter((d) => d.stage === 'transferred' && daysSince(d.updatedAt) >= 2);
-    return { shortage, overdue, broken, lostUrgent, lostStored, openDefects, staleDefects };
+    const openRequests = rows('requests', scope).filter((r) => r.stage === 'open' || r.stage === 'doing').reverse().sort((a, b) => (a.ts || '').localeCompare(b.ts || ''));
+    return { shortage, overdue, broken, lostUrgent, lostStored, openDefects, staleDefects, openRequests, lateRequests: openRequests.filter((r) => minsSince(r.ts) >= LATE_MIN) };
   }
 
   function briefing() {
     const b = statusBoard();
     const notices = Store.inBld('messages').filter((m) => m.type === 'notice').sort((a, b) => (b.ts || '').localeCompare(a.ts || '')).slice(0, 3);
     const lines = [];
+    groupRequests(b.openRequests).forEach((g) => lines.push({ tag: '요청', text: `${g.room}호 ${g.text} — ${REQ_KO[g.stage]}${g.assignee ? ' · ' + g.assignee : ''}, ${ago(g.ts)}` }));
     b.overdue.forEach((e) => lines.push({ tag: '미반납', text: `${e.label} — ${e.borrower}, ${e.loanedAt} 대여` }));
     b.shortage.forEach((s) => lines.push({ tag: '부족', text: `${s.item} · ${s.location} ${s.qty}/${s.min}` }));
     b.staleDefects.forEach((d) => lines.push({ tag: '하자', text: `${d.room} ${d.title} — 이관 ${daysSince(d.updatedAt)}일 경과` }));
@@ -86,6 +101,96 @@ const Logic = (() => {
     return hit;
   }
 
+  /* ── 객실 요청 ── "1204호 수건 2장 베개 1개 갖다달래요" → 접수할 줄로 바꾼다 */
+  const Q_END = '(?=\\s|$|[,.·]|씩|만|을|를|이)';
+  const QTY = new RegExp(`(\\d{1,3})\\s*(${UNIT})(?:씩)?${Q_END}|(?:^|\\s)(${Object.keys(KNUM).join('|')})\\s*(${UNIT})(?:씩)?${Q_END}|(?:^|\\s)(하나|둘|셋|넷)${Q_END}`);
+  const STOP = /^(요청.*|접수.*|부탁.*|갖다.*|가져다.*|올려.*|보내.*|달라.*|달래.*|주세요|주라.*|줘.*|드려.*|해주.*|해줘.*|해달.*|합니다|하셨.*|하심|있.*|왔.*|들어.*|더|좀|추가.*|등록.*|필요.*|손님.*|객실.*|고객.*|에서|에|로|그리고|및|을|를|씩|만)$/;
+  function requestItems(body) {
+    const cut = body.replace(new RegExp(QTY.source, 'g'), '$&,');            // 수량 뒤에서 품목을 끊는다
+    return cut.split(/[,·+]|\s(?:그리고|하고|및)\s/).map((seg) => {
+      const m = seg.match(QTY); let qty = 1, unit = '';
+      if (m) { qty = m[1] ? Number(m[1]) : KNUM[m[3] || m[5]]; unit = m[2] || m[4] || ''; }
+      const bare = !m && seg.match(/(?:^|\s)(\d{1,2})(?=\s|$)/); if (bare) qty = Number(bare[1]);
+      const item = (m ? seg.replace(m[0], ' ') : bare ? seg.replace(bare[0], ' ') : seg).split(/\s+/).filter((w) => w && !STOP.test(w))
+        .map((w) => (w.length > 2 ? w.replace(/(을|를|이랑|랑|하고|와|과)$/, '') : w)).join(' ').trim();
+      return { item, qty, unit, had: !!m };
+    }).filter((x) => x.item || x.had);
+  }
+  function stripBld(text) {
+    let t = text; Store.buildings().forEach((b) => { [b.name, b.sub].filter(Boolean).forEach((n) => { t = t.split(n).join(' '); }); });
+    return t.replace(/(^|\s)[A-Ea-e캄]\s*동/g, ' ').replace(/(^|\s)\d{1,2}\s*(층|F)(?=\s)/g, ' ');
+  }
+  const FAULT = /(고장|수리|누수|파손|하자|막힘|막혔|이관|안\s?(나와|나옴|켜|열|잠))/;
+  function parseRequest(text) {
+    const ms = [...text.matchAll(/(\d{3,4})\s*호/g)]; if (!ms.length) return null;
+    if (/(\?|알려|방법|얼마|언제|어디|목록|현황|몇|뭐|무엇)/.test(text)) return null;
+    const rooms = [...new Set(ms.map((m) => m[1]))], isReq = /(요청|부탁|갖다|가져다|올려|달라|달래|보내\s*(줘|주))/.test(text), done = /(완료|처리했|전달했|끝)/.test(text);
+    if (FAULT.test(text)) return isReq && !done && !/이관/.test(text) ? { kind: 'clarify', question: '고장·수리는 데이터 → 하자에서 접수해 주세요.' } : null;
+    if (/요청/.test(text) && done) {
+      const open = scoped('requests', text).filter((r) => rooms.includes(r.room) && (r.stage === 'open' || r.stage === 'doing'));
+      if (!open.length) return { kind: 'clarify', question: `${rooms.join('호, ')}호에 남은 요청이 없습니다.` };
+      const named = open.filter((r) => norm(text).includes(norm(r.item))), hit = named.length ? named : open;
+      const ask = askBld(hit, text, `${rooms.join('호, ')}호`); if (ask) return ask;
+      const at = now(), C = (r, field, newValue) => ({ entity: 'requests', entityId: r.id, field, newValue, reason: text });
+      return { kind: 'proposal', text, summary: hit.map(reqText).join(', ') + ' 완료', changes: hit.flatMap((r) => [C(r, 'stage', 'done'), C(r, 'doneAt', at), ...(r.assignee || !Store.who ? [] : [C(r, 'assignee', Store.who)])]) };
+    }
+    if (!isReq) return null;
+    // 방이 하나면 문장 전체에서, 둘 이상이면 방 번호 뒤에 나온 말을 그 방 것으로 읽는다
+    const parts = ms.length === 1 ? [[rooms[0], text.replace(ms[0][0], ' ')]] : ms.map((m, i) => [m[1], text.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : undefined)]);
+    const got = parts.map(([room, body]) => ({ room, items: requestItems(stripBld(' ' + body + ' ')) }));
+    if (got.some((g) => !g.items.length || g.items.some((x) => !x.item))) return { kind: 'clarify', question: ms.length > 1 ? `방마다 무엇을 요청했는지 말해 주세요. 예: "${rooms[0]}호 수건 2장, ${rooms[1] || rooms[0]}호 베개 1개 요청"` : `${rooms[0]}호에서 무엇을 요청했나요? 예: "${rooms[0]}호 수건 2장 요청"` };
+    if (got.some((g) => g.items.some((x) => /(^|\s)\d{3,4}\s*([~\-]|\s|$)/.test(x.item)))) return { kind: 'clarify', question: `객실을 하나씩 말해 주세요. 예: "${rooms[0]}호 수건 2장 요청"` };
+    const want = bldFromText(text);
+    if (!want) return { kind: 'clarify', question: `어느 동 ${rooms.join('호, ')}호인가요?`, candidates: Store.buildings().map((b) => ({ label: bldLabel(b.id), send: `${b.name} ${text}` })) };
+    try { return { kind: 'newRequest', text, rows: got.flatMap((g) => g.items.map(({ item, qty, unit }) => cleanRequest({ bld: want, room: g.room, item, qty, unit }))) }; }
+    catch { return { kind: 'clarify', question: '품목과 수량을 알아보지 못했습니다. 예: "1204호 수건 2장 요청"' }; }
+  }
+  /* 접수할 한 줄을 정해진 칸만 남겨 다듬는다(AI 제안도 이것을 지난다) */
+  function cleanRequest(r) {
+    const o = { bld: String((r && r.bld) || ''), room: roomNo(r && r.room), item: String((r && r.item) || '').trim(), qty: Number((r && r.qty) || 0), unit: String((r && r.unit) || '').trim().slice(0, 6) };
+    if (!Store.buildings().some((b) => b.id === o.bld)) throw new Error('동을 알 수 없습니다');
+    if (!o.room) throw new Error('호수를 알 수 없습니다');
+    if (!o.item || o.item.length > 60) throw new Error('품목을 알 수 없습니다');
+    if (!Number.isInteger(o.qty) || o.qty < 1 || o.qty > 999) throw new Error('수량이 맞지 않습니다');
+    return o;
+  }
+  /* 완료한 요청에 맞는 재고 — 같은 층 것을 먼저, 수량이 모자란 것은 뺀다 */
+  function stockFor(r) {
+    const f = Number(String(r.room).length >= 4 ? String(r.room).slice(0, 2) : String(r.room).slice(0, 1));
+    return matchStocks(`${bldWord(r.bld)} ${r.item}`).filter((s) => s.bld === r.bld && s.qty >= r.qty)
+      .sort((a, b) => Number(atFloor(b.location, f)) - Number(atFloor(a.location, f)));
+  }
+
+  /* ── 근무 인계 ── 안 끝난 일을 저장된 데이터에서 모은다. 끝났는지도 그때그때 원래 자료를 보고 정한다 */
+  function handoverItems(scope) {
+    const b = statusBoard(scope || '*'), out = [], add = (k, r, text) => out.push({ k, ref: r.id, bld: r.bld, text: text.slice(0, 200) });
+    b.openRequests.forEach((r) => add('request', r, `${reqText(r)} (${(r.ts || '').slice(11, 16)} 접수)`));
+    b.lostUrgent.forEach((l) => add('lost', l, `${l.desc} (${l.room || l.place || ''}) ${l.valuable ? '귀중품' : '보관 기한 임박'}`));
+    b.openDefects.forEach((d) => add('defect', d, `${d.room || ''} ${d.title} — ${STAGE_KO[d.stage] || d.stage}`));
+    b.overdue.forEach((e) => add('loan', e, `${e.label} — ${e.borrower} 미반납`));
+    b.broken.forEach((e) => add('broken', e, `${e.label} ${e.condition === 'lost' ? '분실' : e.condition !== 'ok' ? '고장' : '배터리 불량'}`));
+    b.shortage.forEach((s) => add('stock', s, `${s.item}${s.location ? ' · ' + s.location : ''} ${s.qty}/${s.min}`));
+    rows('handovers', scope || '*').filter((h) => h.note && !h.noteDone).forEach((h) => add('memo', h, `${h.note} (${h.author})`));
+    return out.slice(0, 80);
+  }
+  function handoverOpen(it) {
+    const r = Store.find(it.k === 'request' ? 'requests' : it.k === 'defect' ? 'defects' : it.k === 'lost' ? 'lost' : it.k === 'stock' ? 'stock' : it.k === 'memo' ? 'handovers' : 'equipment', it.ref);
+    if (!r) return false;                                                    // 지워졌으면 끝난 것
+    if (it.k === 'request') return r.stage === 'open' || r.stage === 'doing';
+    if (it.k === 'defect') return r.stage !== 'done';
+    if (it.k === 'lost') return r.status === 'stored';
+    if (it.k === 'stock') return tracked(r) && r.qty < r.min;
+    if (it.k === 'memo') return !r.noteDone;
+    if (it.k === 'loan') return !!r.borrower;
+    return r.condition !== 'ok' || r.battery === 'bad';
+  }
+  /* 받을 인계 — 동마다 가장 최근 것만. 새 인계가 앞 인계의 남은 일을 이미 담고 있다 */
+  function pendingHandovers() {
+    const last = new Map();
+    (Store.load().handovers || []).forEach((h) => { const x = last.get(h.bld); if (!x || (h.ts || '') > (x.ts || '')) last.set(h.bld, h); });
+    return [...last.values()].filter((h) => !h.ackAt).sort((a, b) => (b.ts || '').localeCompare(a.ts || ''));
+  }
+
   function parseCommand(text) {
     const want = bldFromText(text), talkBld = want || Store.bld;
     // 공지/메시지 삭제·초기화
@@ -130,6 +235,7 @@ const Logic = (() => {
       if (open.length === 1) { const d = open[0]; const to = /완료/.test(text) ? 'done' : /이관/.test(text) ? 'transferred' : /2차/.test(text) ? 'second_action' : 'first_check'; return { kind: 'proposal', text, summary: `${d.room} ${d.title} — ${STAGE_KO[d.stage]} → ${STAGE_KO[to]}`, changes: [{ entity: 'defects', entityId: d.id, field: 'stage', newValue: to, reason: text }] }; }
       if (open.length > 1) return (rn && askBld(open, text, '하자')) || { kind: 'clarify', question: '어느 하자 건인가요? 객실 번호를 함께 말해주세요.', candidates: open.map((d) => `${bldLabel(d.bld)} ${d.room} ${d.title}`) };
     }
+    const rq = parseRequest(text); if (rq) return rq;
     const minus = /(차감|사용|지급|빼|소진|반출)/.test(text), plus = /(보충|추가|입고|채워|반입)/.test(text);
     if ((minus || plus) && !/(\?|알려|방법|얼마|언제|어디|요금|인원)/.test(text)) {
       let hits = matchStocks(text);
@@ -155,27 +261,34 @@ const Logic = (() => {
     equipment: { battery: '배터리', condition: '상태', note: '비고', borrower: '대여자', loanedAt: '대여 시각', dueAt: '반납 기한', label: '이름', kind: '종류' },
     lost: { status: '상태', handedAt: '인계 시각', note: '비고', room: '객실', place: '위치', desc: '품목', valuable: '귀중품', deadline: '보관 기한', fileIds: '사진' },
     defects: { stage: '단계', detail: '상세', assignee: '담당', room: '객실', title: '제목', fileIds: '사진' },
+    requests: { stage: '단계', assignee: '담당', doneAt: '완료 시각', room: '호수', item: '품목', qty: '수량', unit: '단위', note: '메모' },
+    handovers: { ackBy: '확인한 사람', ackAt: '확인 시각', noteDone: '한마디 끝남' }, people: { name: '이름' }, sources: { enabled: '챗 참조', title: '제목', content: '내용', custVisible: '고객 공개' },
     messages: { text: '내용' }, rooms: { status: '상태', type: '타입', note: '비고', no: '호수', floor: '층' },
   };
   const VALUE_KO = {
-    battery: { ok: '양호', low: '부족', bad: '불량' }, condition: { ok: '정상', broken: '고장', lost: '분실' }, stage: STAGE_KO,
+    battery: { ok: '양호', low: '부족', bad: '불량' }, condition: { ok: '정상', broken: '고장', lost: '분실' }, stage: { ...STAGE_KO, ...REQ_KO },
     status: { stored: '보관중', handed_over: '인계 완료', unknown: '미확인', vacant: '공실', occupied: '재실', out: '외출', broken: '고장' },
   };
-  const ENTITY_KO = { stock: '재고', equipment: '장비', lost: '습득물', defects: '하자', messages: '톡', rooms: '객실' };
-  const AI_CAN = ['stock', 'equipment', 'lost', 'defects', 'rooms'];          // AI가 고치자고 할 수 있는 것
+  const ENTITY_KO = { stock: '재고', equipment: '장비', lost: '습득물', defects: '하자', messages: '톡', rooms: '객실', requests: '요청', handovers: '인계', people: '근무자', files: '사진', sources: '자료' };
+  const label = (entity, field) => [ENTITY_KO[entity] || entity, String(field || '').startsWith('(') ? field.slice(1, -1) : (FIELD_KO[entity] || {})[field] || field];
+  const AI_CAN = ['stock', 'equipment', 'lost', 'defects', 'rooms', 'requests'];          // AI가 고치자고 할 수 있는 것
+  const show = (f, v) => (v == null || v === '' ? '없음' : v === true ? '예' : v === false ? '아니오' : Array.isArray(v) ? `${v.length}장` : (VALUE_KO[f] || {})[v] || String(v));
   function describe(changes) {
     const out = [];
-    const show = (f, v) => (v == null || v === '' ? '없음' : v === true ? '예' : v === false ? '아니오' : Array.isArray(v) ? `${v.length}장` : (VALUE_KO[f] || {})[v] || String(v));
     Store.checkChanges(changes).forEach((c) => {
       const key = c.entity + '|' + c.entityId;
       let g = out.find((x) => x.key === key);
-      if (!g) { const r = c.row; g = { key, kind: ENTITY_KO[c.entity] || c.entity, bld: bldLabel(r.bld), name: [r.item || r.label || r.title || r.desc || r.text || (r.no ? r.no + '호' : r.id), r.location || r.room || r.place].filter(Boolean).join(' · '), rows: [] }; out.push(g); }
+      if (!g) { const r = c.row; g = { key, kind: ENTITY_KO[c.entity] || c.entity, bld: bldLabel(r.bld), name: r.room && r.item ? reqText(r) : [r.item || r.label || r.title || r.desc || r.text || (r.no ? r.no + '호' : r.id), r.location || r.room || r.place].filter(Boolean).join(' · '), rows: [] }; out.push(g); }
       g.rows.push({ field: (FIELD_KO[c.entity] || {})[c.field] || c.field, from: show(c.field, c.old), to: show(c.field, c.newValue) });
     });
     return out;
   }
   /* AI가 낸 제안 거르기 — 고칠 수 있는 대상인지, 지울 수 있는 것인지(톡만) */
   function checkAI(r) {
+    if (r.kind === 'request') {
+      if (!Array.isArray(r.rows) || !r.rows.length || r.rows.length > 10) throw new Error('접수할 내용을 알아볼 수 없습니다');
+      return { rows: r.rows.map(cleanRequest) };
+    }
     if (r.kind === 'propose') {
       if (!Array.isArray(r.changes) || !r.changes.length || r.changes.length > 20) throw new Error('바꿀 내용을 알아볼 수 없습니다');
       if (r.changes.some((c) => !c || !AI_CAN.includes(c.entity))) throw new Error('AI가 바꿀 수 없는 자료입니다');
@@ -246,6 +359,7 @@ const Logic = (() => {
     if (/부족|모자라|모자란|모자람/.test(text)) return { kind: 'answer', refused: false, internalText: b.shortage.length ? `부족 재고 ${b.shortage.length}건: ` + b.shortage.map((s) => `${tag(s)}${s.item}(${s.location}) ${s.qty}/${s.min}`).join(', ') : '최소 기준을 정한 품목 중 부족한 것은 없습니다. (수건 등 정량 없는 품목은 부족 판정 대상이 아닙니다)', sources: src('재고 집계') };
     if (/미반납|안.*반납/.test(text)) return { kind: 'answer', refused: false, internalText: b.overdue.length ? '미반납 ' + b.overdue.map((e) => `${tag(e)}${e.label}(${e.borrower})`).join(', ') : '미반납 장비가 없습니다.', sources: src('장비 집계') };
     if (/습득물|분실물/.test(text)) return { kind: 'answer', refused: false, internalText: `보관중 ${b.lostStored.length}건` + (b.lostUrgent.length ? `, 긴급 ${b.lostUrgent.length}건: ` + b.lostUrgent.map((l) => `${tag(l)}${l.desc}(${l.room || l.place})`).join(', ') : ''), sources: src('습득물 집계') };
+    if (/(객실|미처리|안\s?된|남은|밀린|처리할)\s*요청|요청\s*(현황|목록|남|몇|있|뭐)/.test(text)) return { kind: 'answer', refused: false, internalText: b.openRequests.length ? `남은 요청 ${b.openRequests.length}건\n` + b.openRequests.map((r) => `- ${tag(r)}${reqText(r)} — ${REQ_KO[r.stage]}${r.assignee ? ' · ' + r.assignee : ''} (${ago(r.ts)})`).join('\n') : '남은 객실 요청이 없습니다.', sources: src('객실 요청') };
     if (/하자|시설팀|이관/.test(text)) return { kind: 'answer', refused: false, internalText: b.openDefects.length ? '진행중 ' + b.openDefects.map((d) => `${tag(d)}${d.room} ${d.title}(${STAGE_KO[d.stage]})`).join(', ') : '진행중 하자가 없습니다.', sources: src('하자 집계') };
     if (/브리핑/.test(text)) return { kind: 'briefing' };
     const rs = searchKnowledge(text);
@@ -293,6 +407,7 @@ const Logic = (() => {
       장비: rows('equipment', scope).map((e) => ({ id: e.id, 동: B(e), 이름: e.label, 배터리: e.battery, 상태: e.condition, 대여자: e.borrower, 대여시각: e.loanedAt, 비고: clip(e.note, 60) })),
       습득물: rows('lost', scope).map((l) => ({ id: l.id, 동: B(l), 품목: l.desc, 객실: l.room || l.place, 귀중품: !!l.valuable, 상태: l.status, 기한: l.deadline })),
       하자: rows('defects', scope).map((d) => ({ id: d.id, 동: B(d), 객실: d.room, 제목: d.title, 단계: STAGE_KO[d.stage] || d.stage, 상세: clip(d.detail, 80) })),
+      요청: statusBoard(scope).openRequests.map((r) => ({ id: r.id, 동: B(r), 객실: r.room, 품목: r.item, 수량: r.qty, 단위: r.unit, 단계: r.stage, 담당: r.assignee, 접수: r.ts, 메모: clip(r.note, 80) })),
       톡: rows('messages', scope).sort((a, b) => (a.ts || '').localeCompare(b.ts || '')).slice(-25).map((m) => ({ id: m.id, 동: B(m), 종류: m.type, 작성자: m.author, 내용: clip(m.text, 160), 시각: m.ts })),
       // 활성 소스 전부를 3000자씩 통째로 넣던 것을 질문에 걸린 상위 청크로 바꿨다.
       // 자료가 늘어도 토큰이 터지지 않고, 관련 없는 문서가 답을 흐리지 않는다.
@@ -300,5 +415,5 @@ const Logic = (() => {
     };
   }
 
-  return { quantities, roomNo, describe, checkAI, statusBoard, briefing, parseCommand, answer, searchSources, searchKnowledge, snapshot, dday, daysSince, tracked, bldFromText, bldLabel, STAGES, STAGE_KO };
+  return { show, ago, minsSince, LATE_MIN, REQ_KO, reqText, itemText, groupRequests, stockFor, handoverItems, handoverOpen, pendingHandovers, requestItems, cleanRequest, label, quantities, roomNo, describe, checkAI, statusBoard, briefing, parseCommand, answer, searchSources, searchKnowledge, snapshot, dday, daysSince, tracked, bldFromText, bldLabel, STAGES, STAGE_KO };
 })();

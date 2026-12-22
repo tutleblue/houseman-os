@@ -33,7 +33,8 @@ const AI = (() => {
 - **다만 데이터를 수정·등록·삭제할 때는 동이 반드시 필요합니다.** 요청에 동이 없고 자료만으로도 대상이 하나로 좁혀지지 않으면, JSON을 내지 말고 **"어느 동인가요?"라고 짧게 되물으세요.** (예: "어느 동 재고인가요? 체리(A)·오크(B)·파인(C)·소노캄·메이플(D)·노블리안(E)") 대상이 한 곳뿐이면 되묻지 말고 그대로 진행합니다.
 
 수정 요청일 때는 다른 말 없이 이 JSON만 출력:
-{"action":"propose","summary":"사람이 읽을 한 줄 요약","changes":[{"entity":"stock|equipment|lost|defects|messages","entityId":"<자료에 있는 id>","field":"<필드>","newValue":<값>}],"reason":"사유"}
+{"action":"propose","summary":"사람이 읽을 한 줄 요약","changes":[{"entity":"stock|equipment|lost|defects|rooms|requests","entityId":"<자료에 있는 id>","field":"<필드>","newValue":<값>}],"reason":"사유"}
+객실에서 물건을 가져다 달라는 요청을 접수할 때는(동·호수·품목·수량이 모두 있어야 함. 하나라도 없으면 되묻기): {"action":"request","rows":[{"bld":"<동목록의 id>","room":"1204","item":"수건","qty":2,"unit":"장"}],"reason":"사유"}
 삭제 요청이면: {"action":"delete","summary":"...","entity":"messages","ids":["id1","id2"]}
 질문이면 JSON 없이 평문으로 답합니다.`;
 
@@ -113,7 +114,7 @@ const AI = (() => {
     if (!m) return null;
     try {
       const j = JSON.parse(m[0]);
-      if (j && (j.action === 'propose' || j.action === 'delete')) return j;
+      if (j && (['propose', 'delete', 'request'].includes(j.action))) return j;
     } catch { }
     return null;
   }

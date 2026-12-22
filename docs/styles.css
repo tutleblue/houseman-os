@@ -924,3 +924,25 @@ img[data-fid].wait{min-width:44px;min-height:44px;background:var(--surface-2);co
 .toolrow .act{flex:none;min-height:40px;padding:0 14px;border-radius:999px;color:var(--accent);
   font-weight:700;font-size:12.5px;display:inline-flex;align-items:center;white-space:nowrap}
 .toolrow .act:active{background:var(--accent-bg);transform:scale(.96)}
+
+/* ── 고르기 칩 (근무자 이름 · 요청 품목) ── */
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.pick{display:inline-flex;border:2px solid var(--line-strong);border-radius:999px;background:var(--surface);overflow:hidden}
+.pick button{min-height:44px;min-width:44px;padding:0 16px;font-size:14px;font-weight:700}
+.pick button b{font-variant-numeric:tabular-nums}
+.pick button+button{padding:0 12px;border-left:1px solid var(--accent-line);font-size:16px}
+.pick.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
+.pick button:active{background:var(--surface-2)}
+.nmadd{display:flex;gap:8px;margin-top:12px} .nmadd input{flex:1;min-width:0} .nmadd .btn{flex:none}
+
+/* ── 객실 요청 · 인계 ── */
+button.bodyc{text-align:left;color:inherit;font:inherit}
+.reqi{font-size:14px;margin-top:3px}
+.btn:disabled{opacity:.45}
+.donebox{margin-top:14px;color:var(--dim)} .donebox summary{cursor:pointer;font-size:13px;font-weight:700;padding:10px 0}
+.blist li.off>span:nth-child(2){color:var(--dim);text-decoration:line-through}
+.blist li .st{margin-left:auto;flex:none}
+.blist .fixs{margin-left:auto;flex:none;color:var(--accent);font-weight:700;font-size:12.5px;min-height:32px;padding:0 8px}
+.handnote{white-space:pre-wrap;margin-top:6px} .scard .handnote,.m-ai .handnote{background:var(--surface-2);border-radius:var(--r-md);padding:11px 13px;font-size:13px;margin-bottom:8px}
+.scard textarea{width:100%;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg);padding:11px 14px;font:inherit;font-size:14px;color:var(--text);resize:vertical}
+.pasth{margin-top:14px;border-top:1px solid var(--surface-2)} .pasth .xrow{width:100%;text-align:left;min-height:44px;color:inherit}

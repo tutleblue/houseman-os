@@ -59,6 +59,7 @@ cloudflare/guest/  ← 손님 앱 서버 함수(/api/chat)·손님 전용 프롬
 tools/houseman-sync-test.mjs     ← store.js·logic.js를 고치면 반드시 실행 (가짜 서버 + 기기 여러 대)
 tools/houseman-offline-check.mjs ← docs/sw.js를 고치면 실행
   ※ 시드 행의 updatedAt은 빈 값으로 둔다(날짜를 찍으면 새 기기가 팀 데이터를 덮는다). 재고 수량은 applyChanges로만 바꾼다(증감 기록이 남아야 다른 기기와 합쳐진다).
+  ※ 컬렉션을 늘리면 store.js의 COLLECTIONS·EDITABLE·CHECK·WIPE·seed/load 기본값과 logic.js의 ENTITY_KO·FIELD_KO를 함께 고친다. 근무자 이름(people)은 누가 했는지만 남기는 것이고 권한과 상관없다.
 project/         ← 설계 문서 (HANDOFF/DATA_MODEL/UI_CANDIDATES). 배포되지 않음
 android/         ← APK 빌드용 Bubblewrap 설정
 .github/workflows/android-apk.yml  ← APK를 클라우드에서 빌드해 Release에 첨부

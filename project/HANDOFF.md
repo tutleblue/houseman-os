@@ -146,7 +146,17 @@ vivaldi-houseman-os/
 
 ## 6. 현재 상태와 다음 할 일
 
-**상태: 모바일 PWA v0.25.0 — https://tutleblue.github.io/houseman-os/**
+**상태: 모바일 PWA v0.26.0 — https://tutleblue.github.io/houseman-os/**
+
+### v0.26.0 (2026-12-23) — 근무자 이름 · 교대 인계 · 객실 요청
+- **근무자 이름**: 로그인은 공용 `houseman` 하나 그대로다. 머리글 이름 칩에서 이름만 고른다(`Store.worker`, 고른 지 12시간이 지나면 `shiftStale()`로 다시 묻는다). 이름은 새 컬렉션 `people`에 두고(지우기는 `tombs`), 비공개 저장소에만 있다. 권한과는 상관없다. `W()`는 `Store.who`(이름, 없으면 공용 계정)이고, 톡·대여·요청 처리·인계는 `needName()`으로 이름을 먼저 받는다. 예전 `db.workers`는 쓰지 않는다(합집합이라 지울 수 없다).
+- **객실 요청** `requests`: bld·room(숫자 3~4자리)·item·qty·unit·stage(open→doing→done/canceled)·by·assignee·ts·doneAt·note. 데이터 탭 첫 칸. 같은 방·단계·담당은 `groupRequests()`로 한 줄에 묶어 한 번에 처리하고, 줄을 누르면 일부만 고를 수 있다. 30분(`LATE_MIN`)이 지나면 빨간 줄. 완료하면 `stockFor()`가 맞는 재고(같은 동, 같은 층 먼저, 모자라면 제외)를 보여 주고, **고를 때만** 뺀다. 손님 앱과는 잇지 않는다.
+- **챗**: "오크동 1204호 수건 2장, 1301호 베개 1개 요청", "1204호 요청 완료", "남은 요청". 모두 미리보기 → 승인. 동이 없으면 고르게 하고, 방이 둘이면 방마다 나누고, 어느 방 것인지 모르면 되묻고, 고장·수리는 하자로 안내한다(`parseRequest`). AI 제안(`action: request`)도 `cleanRequest()`를 지난다.
+- **교대 인계** `handovers`: bld·author·ts·items[{k,ref,bld,text}]·note·noteDone·ackBy·ackAt. 스튜디오의 '교대 브리핑' 카드가 '교대 인계'로 바뀌었다(브리핑은 챗 첫 화면에 그대로). `handoverItems()`가 남은 요청·습득물·하자·미반납·고장·부족·끝나지 않은 전달을 모으고, 끝났는지는 `handoverOpen()`이 원래 자료를 보고 그때그때 정한다. 받는 쪽은 챗 첫 화면과 '인계' 칩에 동마다 최근 것 하나만 뜨고, 확인하면 이름·시각이 남는다.
+- 새로 만드는 행도 `requests`·`handovers`·`people`은 `CHECK`로 형식을 본다(`STRICT_NEW`). '근무 데이터 비우기'는 요청·인계도 비우고 이름은 남긴다.
+- 지도 층·객실 화면에 남은 요청이 보인다. 감사 로그와 마감 CSV는 한국어 이름으로 나온다(`Logic.label`, `Logic.show`).
+- **자료 검색**: 없는 말을 앞 두 글자로 다시 찾는 보정을 한글에만 쓴다(영어 아무 말에나 답이 붙던 문제). FAQ 52문항의 1위 답은 그대로다.
+- `tools/houseman-sync-test.mjs` 57건.
 
 ### v0.25.0 (2026-12-23) — 여러 기기에서 함께 써도 안 꼬이게 · 챗 명령 오류
 - **시험 먼저**: `tools/houseman-sync-test.mjs`(가짜 GitHub 서버 + 기기 2~3대, 35건). 고치기 전 코드에서 28건 실패 → 고친 뒤 35건 통과. `store.js`·`logic.js`를 고치면 반드시 돌린다. 고치기 전 코드로 돌리려면 첫 인자에 그 폴더를 준다.

@@ -147,7 +147,8 @@ setTimeout(function () {
   <div class="tabview" id="tab-data">
     <div class="datawrap">
       <div class="seg" id="seg">
-        <button data-c="stock" class="on">재고</button>
+        <button data-c="requests" class="on">요청</button>
+        <button data-c="stock">재고</button>
         <button data-c="equipment">장비</button>
         <button data-c="lost">습득물</button>
         <button data-c="defects">하자</button>
@@ -193,8 +194,8 @@ setTimeout(function () {
       </div>
       <div class="scard" id="scBrief">
         <div class="top"><div class="icbox"><svg class="ic"><use href="#i-brief"/></svg></div>
-          <div><h3>교대 브리핑</h3><p>미반납·부족·하자·습득물·공지 요약</p></div>
-          <button class="btn filled go" id="briefGen">생성</button></div>
+          <div><h3>교대 인계</h3><p>남은 일과 전달할 말</p></div>
+          <button class="btn filled go" id="briefGen">열기</button></div>
         <div class="out" id="briefOut"></div>
       </div>
       <div class="scard" id="scTalk">

@@ -6,7 +6,7 @@
 const Store = (() => {
   const LS_DB = 'hos.db';
   const LS_CFG = 'hos.sync';
-  const LS_WORKER = 'hos.worker';
+  const LS_WORKER = 'hos.worker', LS_SHIFT = 'hos.shiftAt';
   const LS_BLD = 'hos.bld';
   const DEVICE = (localStorage.getItem('hos.device') || (() => {
     const d = 'd' + Math.random().toString(36).slice(2, 8);
@@ -34,7 +34,7 @@ const Store = (() => {
       buildings: BUILDINGS.map((b) => ({ ...b })),
       config: { updatedAt: '' },
       users: [], workers: [],
-      stock: [], equipment: [], lost: [], defects: [], quickref: [], sources: [], messages: [], files: [], rooms: [], audit: [], tombs: [], ops: [],
+      stock: [], equipment: [], lost: [], defects: [], quickref: [], sources: [], messages: [], files: [], rooms: [], requests: [], handovers: [], people: [], audit: [], tombs: [], ops: [],
     };
     seedReference(db);
     return db;
@@ -197,6 +197,7 @@ const Store = (() => {
     if (!db.messages) db.messages = [];
     if (!db.rooms) db.rooms = [];
     if (!db.files) db.files = [];
+    ['requests', 'handovers', 'people'].forEach((k) => { if (!db[k]) db[k] = []; });   // v0.26
     if (!db.tombs) db.tombs = [];     // 지운 것 표시 — 동기화 때 다른 기기의 사본이 되살아나지 않게
     if (!db.ops) db.ops = [];         // 아직 서버에 반영되지 않은 재고 증감(이 기기에만)
     // updatedAt을 비워 둔다 — 빈 config가 '최신'으로 이겨서 팀 공유 AI 키를 지우던 문제 방지
@@ -229,7 +230,7 @@ const Store = (() => {
   }
   function persist() { db.updatedAt = now(); return saveLocal(); }
 
-  const COLLECTIONS = ['stock', 'equipment', 'lost', 'defects', 'quickref', 'sources', 'messages', 'files', 'rooms'];
+  const COLLECTIONS = ['stock', 'equipment', 'lost', 'defects', 'quickref', 'sources', 'messages', 'files', 'rooms', 'requests', 'handovers', 'people'];
   const EDITABLE = {
     stock: ['qty', 'min', 'note', 'item', 'location', 'category'],
     equipment: ['battery', 'condition', 'note', 'borrower', 'loanedAt', 'dueAt', 'label', 'kind'],
@@ -239,6 +240,9 @@ const Store = (() => {
     quickref: ['cat', 'label', 'value', 'note'],
     messages: ['text'],
     rooms: ['status', 'type', 'note', 'no', 'floor'],
+    requests: ['stage', 'assignee', 'doneAt', 'room', 'item', 'qty', 'unit', 'note'],
+    handovers: ['ackBy', 'ackAt', 'noteDone'],
+    people: ['name'],
   };
 
   /* ── 값 검사 ── 모든 쓰기가 지나는 applyChanges에서 형식이 틀린 값을 막는다(챗·AI 제안 포함) */
@@ -246,6 +250,8 @@ const Store = (() => {
   const V = {
     text: (max) => (v) => v == null || (typeof v === 'string' && v.length <= max),
     need: (max) => (v) => typeof v === 'string' && !!v.trim() && v.length <= max,
+    count: (v) => Number.isInteger(v) && v >= 1 && v <= 999,
+    room: (v) => typeof v === 'string' && /^\d{3,4}$/.test(v),
     int: (v) => Number.isInteger(v) && v >= 0 && v <= 999999,
     intOrNull: (v) => v == null || (Number.isInteger(v) && v >= 0 && v <= 999999),
     ts: (v) => v == null || v === '' || isTs(v),
@@ -261,8 +267,12 @@ const Store = (() => {
     sources: { enabled: V.bool, custVisible: V.bool, title: V.need(200), content: V.need(200000) },
     messages: { text: V.text(4000) },
     rooms: { status: V.one('unknown', 'vacant', 'occupied', 'out', 'broken'), floor: V.int },
+    requests: { stage: V.one('open', 'doing', 'done', 'canceled'), room: V.room, item: V.need(60), qty: V.count, unit: V.text(6), assignee: V.text(40), doneAt: V.ts, note: V.text(300) },
+    handovers: { ackBy: V.text(40), ackAt: V.ts, noteDone: V.bool, note: V.text(1000), items: (v) => Array.isArray(v) && v.length <= 80 },
+    people: { name: V.need(20) },
   };
-  const NUMERIC = { stock: ['qty', 'min'], rooms: ['floor'] };
+  const NUMERIC = { stock: ['qty', 'min'], rooms: ['floor'], requests: ['qty'] };
+  const STRICT_NEW = ['requests', 'handovers', 'people'];   // 새로 만들 때도 형식을 보는 것
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   /* 변경 목록을 실제 행과 맞춰 본다. 하나라도 틀리면 던진다 → 미리보기와 반영이 같은 검사를 쓴다 */
   function checkChanges(changes) {
@@ -382,13 +392,14 @@ const Store = (() => {
     return auditIds;
   }
 
-  const rowName = (r) => r.desc || r.title || r.item || r.text || r.label || r.id;
+  const rowName = (r) => (r.room && r.item ? `${r.room}호 ${r.item}${r.qty === 1 && !r.unit ? '' : ` ${r.qty}${r.unit || ''}`}` : '') || r.name || r.desc || r.title || r.item || r.text || r.label || r.id;
   function addRow(entity, row, opts) {
+    if (STRICT_NEW.includes(entity)) Object.entries(CHECK[entity]).forEach(([f, chk]) => { if (row[f] !== undefined && !chk(row[f])) throw new Error(`형식이 맞지 않는 값입니다: ${f}`); });
     row.id = row.id || uid(entity[0]);
     row.bld = row.bld || bld();
     row.updatedAt = now(); row.updatedBy = opts && opts.worker;
     load()[entity].unshift(row);
-    logAudit({ bld: row.bld, worker: (opts && opts.worker) || '', entity, entityId: row.id, field: '(신규)', old: null, new: row.desc || row.title || row.content || rowName(row), reason: (opts && opts.reason) || null, channel: (opts && opts.channel) || 'manual' });
+    logAudit({ bld: row.bld, worker: (opts && opts.worker) || '', entity, entityId: row.id, field: '(신규)', old: null, new: row.desc || row.title || row.content || (entity === 'handovers' ? '근무 인계' : rowName(row)), reason: (opts && opts.reason) || null, channel: (opts && opts.channel) || 'manual' });
     persist(); Sync.schedule();
     return row.id;
   }
@@ -496,7 +507,6 @@ const Store = (() => {
       // 중복 계정 자동 정리 — 인증에 성공한 계정만 남긴다
       if (cands.length > 1) { db.users = this.users().filter((x) => x.name !== nm || x.id === u.id); persist(); Sync.schedule(); }
       localStorage.setItem('hos.session', JSON.stringify({ id: u.id, name: u.name, role: u.role }));
-      localStorage.setItem(LS_WORKER, u.name);
       return u;
     },
     dupes() { const c = {}; this.users().forEach((u) => { c[u.name] = (c[u.name] || 0) + 1; }); return Object.keys(c).filter((n) => c[n] > 1); },
@@ -505,13 +515,13 @@ const Store = (() => {
       if (String(pw || '').length < 4) throw new Error('비밀번호는 4자 이상');
       u.salt = uid('s'); u.iter = ITER; u.hash = await derive(pw, u.salt, ITER); persist(); Sync.schedule();
     },
-    logout() { localStorage.removeItem('hos.session'); },
+    logout() { localStorage.removeItem('hos.session'); localStorage.removeItem(LS_WORKER); localStorage.removeItem(LS_SHIFT); },
     setRole(id, role) { const u = this.users().find((x) => x.id === id); if (u) { u.role = role; persist(); Sync.schedule(); } },
     remove(id) { db.users = this.users().filter((u) => u.id !== id); persist(); Sync.schedule(); },
   };
 
   /* ── 초기화 ── */
-  const WIPE = ['stock', 'equipment', 'lost', 'defects', 'messages', 'files', 'audit'];
+  const WIPE = ['stock', 'equipment', 'lost', 'defects', 'messages', 'files', 'requests', 'handovers', 'audit'];
   function clearOperational() {
     const d = load();
     // 비운 시각을 남긴다 — 그보다 오래된 사본은 다른 기기·서버에서 돌아와도 버린다
@@ -862,8 +872,14 @@ const Store = (() => {
     inBld, clearOperational, resetSeed, setSharedAI, getSharedAI,
     ROOM_STATUS, ensureRooms, roomsOn, setRoomStatus, roomId, privateFile, roomPhoto,
     get bld() { return bld(); }, set bld(b) { setBld(b); },
-    get worker() { return localStorage.getItem(LS_WORKER) || ''; },
-    set worker(n) { localStorage.setItem(LS_WORKER, n); },
+    /* 근무자 이름 — 로그인(공용 계정)과는 별개. 권한과 상관없고 '누가 했는지'만 남긴다 */
+    get worker() { const n = localStorage.getItem(LS_WORKER) || ''; return n === FIXED.name ? '' : n; },
+    set worker(n) { try { if (n) localStorage.setItem(LS_WORKER, n); else localStorage.removeItem(LS_WORKER); localStorage.setItem(LS_SHIFT, String(Date.now())); } catch { } },
+    get who() { return this.worker || (Auth.current || {}).name || ''; },
+    shiftStale: () => Date.now() - Number(localStorage.getItem(LS_SHIFT) || 0) > 12 * 3600000,   // 고른 지 12시간이 넘으면 새 근무로 본다
+    people: () => [...new Set((load().people || []).map((p) => p.name))].sort((a, b) => a.localeCompare(b, 'ko')),
+    addPerson(name) { const n = String(name || '').replace(/\s+/g, ' ').trim(); if (!CHECK.people.name(n)) throw new Error('이름은 1~20자로 적어 주세요'); if (!this.people().includes(n)) addRow('people', { bld: '*', name: n }, { worker: this.worker || n, reason: '근무자 이름 추가' }); return n; },
+    removePerson(name) { (load().people || []).filter((p) => p.name === name).forEach((p) => delRow('people', p.id, { worker: this.who, reason: '근무자 이름 삭제' })); },
     buildings() { return load().buildings; },
     reset() { localStorage.removeItem(LS_DB); db = null; },
   };

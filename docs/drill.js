@@ -555,6 +555,8 @@ const Drill = (() => {
     const d = Store.load();
     const inF = (room) => { const s = Logic.roomNo(room); return !!s && fl.includes(s.length >= 4 ? +s.slice(0, 2) : +s.slice(0, 1)); };   // "1204호"로 적은 것도 찾는다
     const out = [];
+    (d.requests || []).filter((x) => x.bld === bld.bld && (x.stage === 'open' || x.stage === 'doing') && inF(x.room))
+      .forEach((x) => out.push({ room: x.room, text: `${Logic.itemText(x)} 요청 — ${Logic.REQ_KO[x.stage]}`, k: 'warn' }));
     (d.defects || []).filter((x) => x.bld === bld.bld && x.stage !== 'done' && inF(x.room))
       .forEach((x) => out.push({ room: x.room, text: `${x.title} — ${Logic.STAGE_KO[x.stage] || x.stage}`, k: 'bad' }));
     (d.lost || []).filter((x) => x.bld === bld.bld && x.status === 'stored' && inF(x.room))
@@ -569,6 +571,7 @@ const Drill = (() => {
     const defects = (d.defects || []).filter((x) => x.bld === bld.bld && Logic.roomNo(x.room) === r.no);
     const lost = (d.lost || []).filter((x) => x.bld === bld.bld && Logic.roomNo(x.room) === r.no);
     const open = defects.filter((x) => x.stage !== 'done');
+    const reqs = (d.requests || []).filter((x) => x.bld === bld.bld && x.room === r.no && (x.stage === 'open' || x.stage === 'doing'));
     const st = Store.ROOM_STATUS[r.status] || Store.ROOM_STATUS.unknown;
     return {
       title: `${r.no}호`, sub: `${bld.short || bld.name} · ${r.floor}층`,
@@ -587,6 +590,7 @@ const Drill = (() => {
         ${tags.length ? `<div class="dsec"><div class="dh">특이사항</div>
           <div class="dtags">${tags.map((t) => `<div class="dtag t-${t.k}"><b>${E(t.t)}</b>${t.d ? `<span>${E(t.d)}</span>` : ''}</div>`).join('')}</div></div>` : ''}
         ${extra.length ? `<div class="dsec"><div class="dh">이 층 기준</div><div class="dchips">${extra.map((x) => `<span class="dchip">${E(x)}</span>`).join('')}</div></div>` : ''}
+        ${reqs.length ? `<div class="dsec"><div class="dh">객실 요청</div>${reqs.map((x) => `<div class="lv warn"><b>${E(Logic.itemText(x))}</b> — ${E(Logic.REQ_KO[x.stage])}${x.assignee ? ' · ' + E(x.assignee) : ''}</div>`).join('')}</div>` : ''}
         ${open.length ? `<div class="dsec"><div class="dh">진행 중 하자</div>${open.map((x) => `<div class="lv bad"><b>${E(x.title)}</b> — ${E(Logic.STAGE_KO[x.stage] || x.stage)}${x.detail ? '<br>' + E(x.detail) : ''}</div>`).join('')}</div>` : ''}
         ${lost.length ? `<div class="dsec"><div class="dh">습득물</div>${lost.map((x) => `<div class="lv warn"><b>${E(x.desc)}</b> — ${E(x.status === 'stored' ? '보관 중' : '인계됨')}</div>`).join('')}</div>` : ''}
         <div class="foot"><button class="btn filled" data-photo style="width:100%">객실 구조 · 실사 보기</button></div>`,
@@ -594,7 +598,7 @@ const Drill = (() => {
         root.querySelector('[data-photo]').onclick = () => push(viewPhoto(r, type));
         root.querySelectorAll('[data-st]').forEach((b2) => b2.onclick = () => {
           try {
-            Store.setRoomStatus(r.id, b2.dataset.st, { worker: (Store.Auth.current || {}).name || '' });
+            Store.setRoomStatus(r.id, b2.dataset.st, { worker: Store.who });
             r.status = b2.dataset.st;
             root.querySelectorAll('[data-st]').forEach((x) => x.classList.toggle('on', x === b2));
             const badge = root.querySelector('.rmstate');
